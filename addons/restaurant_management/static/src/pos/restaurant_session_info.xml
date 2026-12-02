@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="restaurant_management.PosSessionInfo"
+       t-inherit="point_of_sale.Navbar"
+       t-inherit-mode="extension">
+        <xpath expr="//CashierName" position="after">
+            <div t-if="this.pos.config.module_pos_restaurant and this.pos.session"
+                 class="d-none d-xl-flex flex-column small lh-sm text-start px-2">
+                <span class="fw-semibold">
+                    <i class="oi oi-fw me-1" data-icon="person" aria-hidden="true"/>
+                    <t t-out="this.pos.session.user_id.name"/>
+                </span>
+                <span class="text-muted">
+                    <t t-out="this.pos.session.name"/>
+                    <span> · Ca/quầy: </span>
+                    <t t-out="this.pos.session.config_id.name"/>
+                </span>
+                <span t-if="this.restaurantSessionStartTime" class="text-muted">
+                    Bắt đầu: <t t-out="this.restaurantSessionStartTime"/>
+                </span>
+            </div>
+        </xpath>
+    </t>
+</templates>

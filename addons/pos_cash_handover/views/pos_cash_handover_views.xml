@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_pos_cash_handover_list" model="ir.ui.view">
+        <field name="name">pos.cash.handover.list</field>
+        <field name="model">pos.cash.handover</field>
+        <field name="arch" type="xml">
+            <list string="Bàn giao ca POS"
+                  decoration-warning="state == 'draft'"
+                  decoration-info="state == 'submitted'"
+                  decoration-success="state == 'confirmed'"
+                  default_order="handover_date desc, id desc">
+                <field name="name"/>
+                <field name="pos_session_id"/>
+                <field name="cashier_id"/>
+                <field name="expected_cash" sum="Tổng dự kiến"/>
+                <field name="counted_cash" sum="Tổng thực đếm"/>
+                <field name="difference"
+                       decoration-danger="difference &lt; 0"
+                       decoration-success="difference &gt;= 0"/>
+                <field name="state" widget="badge"
+                       decoration-warning="state == 'draft'"
+                       decoration-info="state == 'submitted'"
+                       decoration-success="state == 'confirmed'"/>
+                <field name="handover_date"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pos_cash_handover_form" model="ir.ui.view">
+        <field name="name">pos.cash.handover.form</field>
+        <field name="model">pos.cash.handover</field>
+        <field name="arch" type="xml">
+            <form string="Bàn giao ca POS">
+                <header>
+                    <button name="action_submit"
+                            type="object"
+                            string="Gửi phiếu"
+                            class="btn-primary"
+                            invisible="state != 'draft'"
+                            groups="point_of_sale.group_pos_user"/>
+                    <button name="action_confirm"
+                            type="object"
+                            string="Xác nhận"
+                            class="btn-primary"
+                            invisible="state != 'submitted'"
+                            groups="point_of_sale.group_pos_manager"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,submitted,confirmed"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-info" role="alert"
+                         invisible="state != 'submitted'">
+                        Phiếu đã gửi và đang chờ Quản lý POS xác nhận.
+                    </div>
+                    <div class="alert alert-success" role="alert"
+                         invisible="state != 'confirmed'">
+                        Phiếu bàn giao đã được xác nhận và khóa chỉnh sửa.
+                    </div>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group string="Thông tin phiên">
+                            <field name="pos_session_id"
+                                   domain="[('state', '=', 'closed')]"
+                                   readonly="id"/>
+                            <field name="cashier_id"/>
+                            <field name="handover_date" readonly="1"/>
+                        </group>
+                        <group string="Đối soát tiền mặt">
+                            <field name="currency_id" invisible="1"/>
+                            <field name="expected_cash" readonly="1"/>
+                            <field name="counted_cash" readonly="state != 'draft'"/>
+                            <field name="difference" readonly="1"/>
+                        </group>
+                    </group>
+                    <group string="Lịch sử xử lý">
+                        <group>
+                            <field name="submitted_by"/>
+                            <field name="submitted_at"/>
+                        </group>
+                        <group>
+                            <field name="confirmed_by"/>
+                            <field name="confirmed_at"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_pos_cash_handover_search" model="ir.ui.view">
+        <field name="name">pos.cash.handover.search</field>
+        <field name="model">pos.cash.handover</field>
+        <field name="arch" type="xml">
+            <search string="Tìm phiếu bàn giao">
+                <field name="name"/>
+                <field name="pos_session_id"/>
+                <field name="cashier_id"/>
+                <filter name="draft" string="Nháp"
+                        domain="[('state', '=', 'draft')]"/>
+                <filter name="submitted" string="Đã gửi"
+                        domain="[('state', '=', 'submitted')]"/>
+                <filter name="confirmed" string="Đã xác nhận"
+                        domain="[('state', '=', 'confirmed')]"/>
+                <group>
+                    <filter name="group_by_state" string="Trạng thái"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_by_session" string="Phiên POS"
+                            context="{'group_by': 'pos_session_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_pos_cash_handover" model="ir.actions.act_window">
+        <field name="name">Bàn giao ca</field>
+        <field name="res_model">pos.cash.handover</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_pos_cash_handover_search"/>
+    </record>
+
+    <menuitem id="menu_pos_cash_handover"
+              name="Bàn giao ca"
+              parent="point_of_sale.menu_point_root"
+              action="action_pos_cash_handover"
+              sequence="80"
+              groups="point_of_sale.group_pos_user"/>
+</odoo>

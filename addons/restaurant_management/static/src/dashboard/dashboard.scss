@@ -1,0 +1,57 @@
+.o_restaurant_dashboard {
+    width: 100%;
+    min-width: 0;
+    color: var(--body-color, #212529);
+
+    .o_restaurant_metric {
+        min-height: 132px;
+        border: 0;
+        border-left: 4px solid #714b67;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+
+        .card-body {
+            padding: 1.25rem;
+        }
+    }
+
+    .o_restaurant_metric_icon {
+        display: inline-flex;
+        width: 42px;
+        height: 42px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 0.75rem;
+        color: #714b67;
+        background: rgba(113, 75, 103, 0.12);
+        font-size: 1.15rem;
+    }
+
+    .o_restaurant_metric_icon .oi {
+        font-size: 1.25rem;
+    }
+
+    .o_restaurant_chart {
+        position: relative;
+        height: 300px;
+        min-height: 240px;
+    }
+
+    .btn-light {
+        border: 1px solid #e8e7e9;
+        background: #fff;
+
+        &:hover {
+            border-color: #714b67;
+            background: rgba(113, 75, 103, 0.06);
+        }
+    }
+
+    @media (max-width: 767.98px) {
+        padding-right: 1rem !important;
+        padding-left: 1rem !important;
+
+        .o_restaurant_chart {
+            height: 240px;
+        }
+    }
+}
