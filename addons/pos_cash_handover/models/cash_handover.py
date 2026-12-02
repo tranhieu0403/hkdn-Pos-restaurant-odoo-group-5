@@ -1,4 +1,4 @@
-from odoo import api, fields, models
+from odoo import SUPERUSER_ID, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 
@@ -16,33 +16,107 @@ class PosSession(models.Model):
         readonly=True,
         copy=False,
     )
+    cash_handover_ids = fields.One2many(
+        "pos.cash.handover",
+        "pos_session_id",
+        string="Cash Handovers",
+    )
+    cash_handover_available_expected_cash = fields.Monetary(
+        string="Tiền mặt dự kiến",
+        currency_field="currency_id",
+        compute="_compute_cash_handover_available_expected_cash",
+    )
+    cash_handover_id = fields.Many2one(
+        "pos.cash.handover",
+        string="Phiếu bàn giao",
+        compute="_compute_cash_handover_id",
+    )
+    cash_handover_state = fields.Selection(
+        [
+            ("draft", "Nháp"),
+            ("submitted", "Đã gửi"),
+            ("confirmed", "Đã xác nhận"),
+        ],
+        string="Trạng thái phiếu",
+        compute="_compute_cash_handover_id",
+    )
 
     def _get_cash_handover_expected(self):
-        closing_data = self.get_closing_control_data()
-        cash_details = closing_data.get("default_cash_details")
-        if cash_details and cash_details.get("amount") is not None:
-            return True, cash_details["amount"]
-        if not self.payment_method_ids.filtered(
+        is_valid, cash_details = self._get_cash_handover_reconciliation()
+        return is_valid, cash_details.get("amount") if is_valid else None
+
+    def _get_cash_handover_reconciliation(self):
+        self.ensure_one()
+        if self.state != "closed" or not self.bank_statement_id:
+            return False, {}
+
+        cash_methods = self.payment_method_ids.filtered(
             lambda method: method.type == "cash"
+        )
+        try:
+            configured_cash_method = self.config_id._get_cash_payment_method()
+        except UserError:
+            return False, {}
+        if (
+            len(cash_methods) != 1
+            or configured_cash_method != cash_methods
         ):
-            return True, 0.0
-        return False, 0.0
+            return False, {}
+
+        cash_method = cash_methods
+        journal = cash_method.journal_id
+        if (
+            not journal
+            or journal.type != "cash"
+            or journal.company_id != self.company_id
+        ):
+            return False, {}
+
+        cash_details = self.with_user(SUPERUSER_ID).get_closing_control_data().get(
+            "default_cash_details"
+        )
+        if (
+            not cash_details
+            or cash_details.get("id") != cash_method.id
+            or cash_details.get("amount") is None
+        ):
+            return False, {}
+        return True, cash_details
+
+    @api.depends(
+        "state",
+        "payment_method_ids",
+        "bank_statement_id",
+        "bank_statement_id.balance_end",
+        "order_ids.payment_ids.amount",
+        "cash_handover_ids",
+    )
+    def _compute_cash_handover_available_expected_cash(self):
+        for session in self:
+            is_valid, expected_cash = session._get_cash_handover_expected()
+            session.cash_handover_available_expected_cash = (
+                expected_cash if is_valid else False
+            )
+
+    @api.depends("cash_handover_ids")
+    def _compute_cash_handover_id(self):
+        for session in self:
+            handover = session.cash_handover_ids[:1]
+            session.cash_handover_id = handover
+            session.cash_handover_state = (
+                handover.state if handover else False
+            )
 
     def close_session_from_ui(self, payment_method_closing={}):
         self.ensure_one()
-        has_expected_cash, expected_cash = self._get_cash_handover_expected()
         result = super().close_session_from_ui(payment_method_closing)
-        if (
-            result.get("status")
-            and self.state == "closed"
-            and has_expected_cash
-        ):
-            self.sudo().write(
-                {
+        if result.get("status") and self.state == "closed":
+            is_valid, expected_cash = self._get_cash_handover_expected()
+            if is_valid:
+                self.sudo().write({
                     "cash_handover_expected_cash": expected_cash,
                     "cash_handover_expected_cash_set": True,
-                }
-            )
+                })
         return result
 
     @api.model_create_multi
@@ -65,6 +139,149 @@ class PosSession(models.Model):
         if not self.env.su and snapshot_fields.intersection(vals):
             raise AccessError("POS cash handover snapshots are system-managed.")
         return super().write(vals)
+
+    @api.model
+    def action_open_handover_eligible_sessions(self):
+        user = self.env.user
+        is_admin = self.env.su or user.has_group("base.group_system")
+        is_manager = user.has_group("point_of_sale.group_pos_manager")
+        if not is_admin and not user.has_group("point_of_sale.group_pos_user"):
+            raise AccessError("Chỉ người dùng POS mới được xem phiên bàn giao.")
+
+        domain = [
+            ("state", "=", "closed"),
+            ("bank_statement_id", "!=", False),
+            ("payment_method_ids.type", "=", "cash"),
+            ("payment_method_ids.journal_id.type", "=", "cash"),
+        ]
+        if not (is_manager or is_admin):
+            domain.append(("user_id", "=", user.id))
+
+        candidates = self.search(domain, order="stop_at desc, id desc")
+        handed_over_session_ids = set(
+            self.env["pos.cash.handover"]
+            .sudo()
+            .search([("pos_session_id", "in", candidates.ids)])
+            .mapped("pos_session_id")
+            .ids
+        )
+        eligible_ids = [
+            session.id
+            for session in candidates
+            if session.id not in handed_over_session_ids
+            and session._get_cash_handover_expected()[0]
+        ]
+        if not eligible_ids:
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "title": "Bàn giao ca",
+                    "message": (
+                        "Không có phiên POS đủ điều kiện. Hãy kiểm tra phiên đã "
+                        "đóng và quầy chỉ có một phương thức tiền mặt."
+                        if not (is_manager or is_admin)
+                        else "Không có phiên POS nào đang chờ bàn giao. Hãy kiểm "
+                        "tra cấu hình cash của quầy nếu cần."
+                    ),
+                    "type": "info",
+                    "sticky": False,
+                },
+            }
+        return {
+            "type": "ir.actions.act_window",
+            "name": "Phiên POS đủ điều kiện bàn giao",
+            "res_model": "pos.session",
+            "view_mode": "list",
+            "views": [(
+                self.env.ref(
+                    "pos_cash_handover.view_pos_cash_handover_session_list"
+                ).id,
+                "list",
+            )],
+            "search_view_id": self.env.ref(
+                "pos_cash_handover.view_pos_cash_handover_session_search"
+            ).id,
+            "domain": [("id", "in", eligible_ids)],
+            "target": "current",
+        }
+
+    @api.model
+    def action_open_cashier_handover_center(self):
+        user = self.env.user
+        if not (
+            self.env.su
+            or user.has_group("base.group_system")
+            or user.has_group("point_of_sale.group_pos_user")
+        ):
+            raise AccessError("Chỉ thu ngân hoặc quản trị viên mới truy cập được.")
+        return self.action_open_handover_eligible_sessions()
+
+    def action_open_cash_handover(self):
+        self.ensure_one()
+        user = self.env.user
+        is_admin = self.env.su or user.has_group("base.group_system")
+        is_manager = user.has_group("point_of_sale.group_pos_manager")
+        handover = self.cash_handover_ids[:1]
+        if not is_admin and not is_manager and self.user_id != user:
+            raise AccessError("Bạn chỉ được thao tác phiếu của phiên do mình mở.")
+        if handover:
+            return {
+                "type": "ir.actions.act_window",
+                "name": "Phiếu bàn giao",
+                "res_model": "pos.cash.handover",
+                "view_mode": "form",
+                "res_id": handover.id,
+                "target": "current",
+            }
+        if is_manager and not is_admin:
+            raise AccessError("Quản lý chỉ được xem phiếu bàn giao đã tạo.")
+        if self.state != "closed":
+            raise UserError(
+                "Phiên POS chưa đóng. Hãy hoàn tất đóng phiên trước khi tạo bàn giao ca."
+            )
+        return self.action_create_cash_handover()
+
+    def action_create_cash_handover(self):
+        self.ensure_one()
+        user = self.env.user
+        is_admin = self.env.su or user.has_group("base.group_system")
+        if not is_admin and (
+            not user.has_group("point_of_sale.group_pos_user")
+            or user.has_group("point_of_sale.group_pos_manager")
+        ):
+            raise AccessError("Chỉ thu ngân mới được tạo phiếu bàn giao.")
+        self.check_access("read")
+        if not is_admin and self.user_id != user:
+            raise AccessError("Bạn chỉ được tạo phiếu cho phiên POS do mình mở.")
+        if self.env["pos.cash.handover"].sudo().search_count(
+            [("pos_session_id", "=", self.id)]
+        ):
+            raise UserError("Phiên POS này đã có phiếu bàn giao.")
+        is_valid, expected_cash = self._get_cash_handover_expected()
+        if not is_valid:
+            raise ValidationError(
+                "Phiên POS không có dữ liệu đối soát tiền mặt hợp lệ. "
+                "Cần phiên đã đóng, Cash method/journal hợp lệ và số tiền "
+                "đóng phiên do Odoo cung cấp."
+            )
+        return {
+            "type": "ir.actions.act_window",
+            "name": "Tạo phiếu bàn giao",
+            "res_model": "pos.cash.handover",
+            "view_mode": "form",
+            "views": [(
+                self.env.ref(
+                    "pos_cash_handover.view_pos_cash_handover_form"
+                ).id,
+                "form",
+            )],
+            "target": "current",
+            "context": {
+                "default_pos_session_id": self.id,
+                "default_expected_cash": expected_cash,
+            },
+        }
 
 
 class PosCashHandover(models.Model):
@@ -95,6 +312,12 @@ class PosCashHandover(models.Model):
         readonly=True,
         index=True,
     )
+    session_closed_at = fields.Datetime(
+        string="Ngày đóng phiên",
+        related="pos_session_id.stop_at",
+        store=True,
+        readonly=True,
+    )
     company_id = fields.Many2one(
         "res.company",
         related="pos_session_id.company_id",
@@ -114,11 +337,24 @@ class PosCashHandover(models.Model):
         currency_field="currency_id",
         copy=False,
     )
+    opening_cash = fields.Monetary(
+        string="Tiền mặt đầu ca",
+        readonly=True,
+        currency_field="currency_id",
+        copy=False,
+    )
+    cash_sales = fields.Monetary(
+        string="Doanh thu tiền mặt",
+        readonly=True,
+        currency_field="currency_id",
+        copy=False,
+    )
     counted_cash = fields.Monetary(
         string="Tiền thực đếm",
         required=True,
         currency_field="currency_id",
     )
+    note = fields.Text(string="Ghi chú")
     difference = fields.Monetary(
         string="Chênh lệch",
         compute="_compute_difference",
@@ -183,17 +419,31 @@ class PosCashHandover(models.Model):
         session.ensure_one()
         if session.state != "closed":
             raise ValidationError("Chỉ có thể bàn giao cho phiên POS đã đóng.")
-        if not session.cash_handover_expected_cash_set:
+        if not session.payment_method_ids.filtered(
+            lambda method: method.type == "cash"
+        ):
             raise ValidationError(
-                "Phiên POS chưa có số tiền mặt dự kiến hợp lệ. Chỉ có thể bàn giao phiên đã đóng sau khi cấu hình đối soát tiền mặt POS."
+                "Phiên POS chưa cấu hình phương thức thanh toán tiền mặt."
             )
         if not session.user_id:
             raise ValidationError("Phiên POS chưa xác định được thu ngân.")
+        is_valid, cash_details = session._get_cash_handover_reconciliation()
+        if not is_valid:
+            raise ValidationError(
+                "Phiên POS chưa có dữ liệu đối soát tiền mặt hợp lệ. "
+                "Kiểm tra Cash journal, phiếu thu/chi và dữ liệu đóng phiên."
+            )
+        return cash_details
 
     @api.model_create_multi
     def create(self, vals_list):
         self.check_access("create")
-        if not self.env.user.has_group("point_of_sale.group_pos_user"):
+        user = self.env.user
+        is_admin = self.env.su or user.has_group("base.group_system")
+        if not is_admin and (
+            not user.has_group("point_of_sale.group_pos_user")
+            or user.has_group("point_of_sale.group_pos_manager")
+        ):
             raise AccessError("Bạn không có quyền tạo phiếu bàn giao POS.")
 
         prepared_vals = []
@@ -219,8 +469,8 @@ class PosCashHandover(models.Model):
             if not session:
                 raise ValidationError("Hãy chọn một phiên POS hợp lệ.")
             session.check_access("read")
-            self._check_pos_session(session)
-            if session.user_id != self.env.user:
+            cash_details = self._check_pos_session(session)
+            if not is_admin and session.user_id != user:
                 raise AccessError("Bạn chỉ được tạo phiếu cho phiên POS của mình.")
             if vals.get("counted_cash", 0) < 0:
                 raise ValidationError("Tiền thực đếm không được âm.")
@@ -237,8 +487,11 @@ class PosCashHandover(models.Model):
                     "name": self.env["ir.sequence"].next_by_code(
                         "pos.cash.handover"
                     ),
-                    "expected_cash": session.cash_handover_expected_cash,
+                    "expected_cash": cash_details["amount"],
+                    "opening_cash": cash_details.get("opening", 0.0),
+                    "cash_sales": cash_details.get("payment_amount", 0.0),
                     "state": "draft",
+                    "handover_date": fields.Date.context_today(self),
                 }
             )
             prepared_vals.append(vals)
@@ -246,11 +499,17 @@ class PosCashHandover(models.Model):
 
     def write(self, vals):
         self.check_access("write")
+        user = self.env.user
+        is_admin = self.env.su or user.has_group("base.group_system")
+        if not is_admin and user.has_group("point_of_sale.group_pos_manager"):
+            raise AccessError("Quản lý chỉ được xác nhận phiếu đã gửi.")
         if any(handover.state != "draft" for handover in self):
             raise UserError("Chỉ được chỉnh sửa phiếu đang ở trạng thái Nháp.")
         protected_fields = {
             "name",
             "expected_cash",
+            "opening_cash",
+            "cash_sales",
             "state",
             "submitted_by",
             "submitted_at",
@@ -261,23 +520,53 @@ class PosCashHandover(models.Model):
             raise UserError("Trường hệ thống chỉ được cập nhật qua thao tác quy trình.")
         if "pos_session_id" in vals:
             raise UserError("Không thể đổi phiên POS sau khi tạo phiếu.")
+        if not is_admin and any(
+            handover.cashier_id != user for handover in self
+        ):
+            raise AccessError("Bạn chỉ được sửa phiếu Nháp của chính mình.")
+        if not is_admin and set(vals) - {"counted_cash", "note"}:
+            raise UserError(
+                "Thu ngân chỉ được cập nhật tiền thực đếm và ghi chú khi phiếu còn Nháp."
+            )
         if vals.get("counted_cash", 0) < 0:
             raise ValidationError("Tiền thực đếm không được âm.")
         return super().write(vals)
 
     def unlink(self):
         self.check_access("unlink")
+        user = self.env.user
+        is_admin = self.env.su or user.has_group("base.group_system")
+        if not is_admin and user.has_group("point_of_sale.group_pos_manager"):
+            raise AccessError("Quản lý không được xóa phiếu bàn giao.")
         if any(handover.state != "draft" for handover in self):
             raise UserError("Không thể xóa phiếu đã gửi hoặc đã xác nhận.")
+        if not is_admin and any(
+            handover.cashier_id != user for handover in self
+        ):
+            raise AccessError("Bạn chỉ được xóa phiếu Nháp của chính mình.")
         return super().unlink()
+
+    @api.onchange("pos_session_id")
+    def _onchange_pos_session_id(self):
+        if self.pos_session_id:
+            is_valid, expected_cash = (
+                self.pos_session_id._get_cash_handover_expected()
+            )
+            if is_valid:
+                self.expected_cash = expected_cash
 
     def action_submit(self):
         self.check_access("write")
-        if not self.env.user.has_group("point_of_sale.group_pos_user"):
+        user = self.env.user
+        is_admin = self.env.su or user.has_group("base.group_system")
+        if not is_admin and (
+            not user.has_group("point_of_sale.group_pos_user")
+            or user.has_group("point_of_sale.group_pos_manager")
+        ):
             raise AccessError("Chỉ thu ngân POS mới được gửi phiếu bàn giao.")
         if any(handover.state != "draft" for handover in self):
             raise UserError("Chỉ có thể gửi phiếu đang ở trạng thái Nháp.")
-        if any(handover.cashier_id != self.env.user for handover in self):
+        if not is_admin and any(handover.cashier_id != user for handover in self):
             raise AccessError("Bạn chỉ được gửi phiếu bàn giao của chính mình.")
         return super(PosCashHandover, self).write(
             {
@@ -289,7 +578,11 @@ class PosCashHandover(models.Model):
 
     def action_confirm(self):
         self.check_access("write")
-        if not self.env.user.has_group("point_of_sale.group_pos_manager"):
+        user = self.env.user
+        is_admin = self.env.su or user.has_group("base.group_system")
+        if not is_admin and not user.has_group(
+            "point_of_sale.group_pos_manager"
+        ):
             raise AccessError("Chỉ Quản lý POS mới được xác nhận phiếu bàn giao.")
         if any(handover.state != "submitted" for handover in self):
             raise UserError("Chỉ có thể xác nhận phiếu đã gửi.")

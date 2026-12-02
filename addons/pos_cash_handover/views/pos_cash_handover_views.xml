@@ -1,10 +1,96 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="view_pos_cash_handover_cashier_center" model="ir.ui.view">
+        <field name="name">pos.session.cash.handover.cashier.center</field>
+        <field name="model">pos.session</field>
+        <field name="arch" type="xml">
+            <list string="Phiên làm việc và bàn giao ca"
+                  create="0"
+                  edit="0"
+                  delete="0"
+                  default_order="start_at desc, id desc">
+                <field name="name"/>
+                <field name="user_id" string="Thu ngân"/>
+                <field name="config_id" string="Ca làm việc"/>
+                <field name="start_at" string="Giờ bắt đầu"/>
+                <field name="stop_at" string="Giờ kết thúc"/>
+                <field name="state" widget="badge"
+                       decoration-info="state in ('opening_control', 'opened')"
+                       decoration-warning="state == 'closing_control'"
+                       decoration-success="state == 'closed'"/>
+                <field name="cash_handover_available_expected_cash"
+                       string="Tiền dự kiến"/>
+                <field name="cash_handover_id" column_invisible="1"/>
+                <field name="cash_handover_state" widget="badge"
+                       string="Phiếu bàn giao"
+                       decoration-warning="cash_handover_state == 'draft'"
+                       decoration-info="cash_handover_state == 'submitted'"
+                       decoration-success="cash_handover_state == 'confirmed'"/>
+                <button name="action_open_cash_handover"
+                        type="object"
+                        string="Tiếp tục phiếu"
+                        class="btn-outline-primary"
+                        invisible="not cash_handover_id"/>
+                <button name="action_open_cash_handover"
+                        type="object"
+                        string="Tạo phiếu"
+                        class="btn-primary"
+                        invisible="state != 'closed' or cash_handover_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pos_cash_handover_session_list" model="ir.ui.view">
+        <field name="name">pos.session.cash.handover.eligible.list</field>
+        <field name="model">pos.session</field>
+        <field name="arch" type="xml">
+            <list string="Phiên POS đủ điều kiện bàn giao"
+                  create="0"
+                  edit="0"
+                  delete="0"
+                  default_order="stop_at desc, id desc">
+                <field name="currency_id" column_invisible="1"/>
+                <field name="name"/>
+                <field name="user_id" string="Thu ngân"/>
+                <field name="stop_at" string="Ngày đóng phiên"/>
+                <field name="cash_handover_available_expected_cash"/>
+                <button name="action_create_cash_handover"
+                        type="object"
+                        string="Tạo phiếu bàn giao"
+                        class="btn-primary"
+                        groups="point_of_sale.group_pos_user,!point_of_sale.group_pos_manager"/>
+                <button name="action_create_cash_handover"
+                        type="object"
+                        string="Tạo phiếu bàn giao"
+                        class="btn-primary"
+                        groups="base.group_system"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_pos_cash_handover_session_search" model="ir.ui.view">
+        <field name="name">pos.session.cash.handover.eligible.search</field>
+        <field name="model">pos.session</field>
+        <field name="arch" type="xml">
+            <search string="Tìm phiên POS đủ điều kiện">
+                <field name="name"/>
+                <field name="user_id" string="Thu ngân"/>
+                <field name="stop_at"/>
+                <group>
+                    <filter name="group_by_cashier"
+                            string="Thu ngân"
+                            context="{'group_by': 'user_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
     <record id="view_pos_cash_handover_list" model="ir.ui.view">
         <field name="name">pos.cash.handover.list</field>
         <field name="model">pos.cash.handover</field>
         <field name="arch" type="xml">
             <list string="Bàn giao ca POS"
+                  create="0"
                   decoration-warning="state == 'draft'"
                   decoration-info="state == 'submitted'"
                   decoration-success="state == 'confirmed'"
@@ -12,11 +98,15 @@
                 <field name="name"/>
                 <field name="pos_session_id"/>
                 <field name="cashier_id"/>
+                <field name="session_closed_at"/>
+                <field name="opening_cash"/>
+                <field name="cash_sales"/>
                 <field name="expected_cash" sum="Tổng dự kiến"/>
                 <field name="counted_cash" sum="Tổng thực đếm"/>
                 <field name="difference"
                        decoration-danger="difference &lt; 0"
-                       decoration-success="difference &gt;= 0"/>
+                       decoration-success="difference == 0"
+                       decoration-info="difference &gt; 0"/>
                 <field name="state" widget="badge"
                        decoration-warning="state == 'draft'"
                        decoration-info="state == 'submitted'"
@@ -64,16 +154,27 @@
                         <group string="Thông tin phiên">
                             <field name="pos_session_id"
                                    domain="[('state', '=', 'closed')]"
-                                   readonly="id"/>
+                                   readonly="1"/>
                             <field name="cashier_id"/>
                             <field name="handover_date" readonly="1"/>
                         </group>
                         <group string="Đối soát tiền mặt">
                             <field name="currency_id" invisible="1"/>
+                            <field name="opening_cash" readonly="1"/>
+                            <field name="cash_sales" readonly="1"/>
                             <field name="expected_cash" readonly="1"/>
                             <field name="counted_cash" readonly="state != 'draft'"/>
-                            <field name="difference" readonly="1"/>
+                            <field name="difference"
+                                   readonly="1"
+                                   decoration-danger="difference &lt; 0"
+                                   decoration-success="difference == 0"
+                                   decoration-info="difference &gt; 0"/>
                         </group>
+                    </group>
+                    <group string="Ghi chú">
+                        <field name="note"
+                               placeholder="Ghi chú khi bàn giao tiền mặt..."
+                               readonly="state != 'draft'"/>
                     </group>
                     <group string="Lịch sử xử lý">
                         <group>
@@ -81,7 +182,7 @@
                             <field name="submitted_at"/>
                         </group>
                         <group>
-                            <field name="confirmed_by"/>
+                            <field name="confirmed_by" string="Người nhận bàn giao"/>
                             <field name="confirmed_at"/>
                         </group>
                     </group>
@@ -107,6 +208,8 @@
                 <group>
                     <filter name="group_by_state" string="Trạng thái"
                             context="{'group_by': 'state'}"/>
+                    <filter name="group_by_cashier" string="Thu ngân"
+                            context="{'group_by': 'cashier_id'}"/>
                     <filter name="group_by_session" string="Phiên POS"
                             context="{'group_by': 'pos_session_id'}"/>
                 </group>
@@ -121,10 +224,30 @@
         <field name="search_view_id" ref="view_pos_cash_handover_search"/>
     </record>
 
+    <record id="action_pos_cash_handover_cashier" model="ir.actions.server">
+        <field name="name">Bàn giao ca thu ngân</field>
+        <field name="model_id" ref="point_of_sale.model_pos_session"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_open_cashier_handover_center()</field>
+    </record>
+
+    <record id="action_pos_cash_handover_eligible_sessions" model="ir.actions.server">
+        <field name="name">Phiên đủ điều kiện bàn giao</field>
+        <field name="model_id" ref="point_of_sale.model_pos_session"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_open_handover_eligible_sessions()</field>
+    </record>
+
     <menuitem id="menu_pos_cash_handover"
               name="Bàn giao ca"
               parent="point_of_sale.menu_point_root"
-              action="action_pos_cash_handover"
+              action="action_pos_cash_handover_cashier"
               sequence="80"
+              groups="point_of_sale.group_pos_user"/>
+    <menuitem id="menu_pos_cash_handover_records"
+              name="Phiếu bàn giao"
+              parent="menu_pos_cash_handover"
+              action="action_pos_cash_handover"
+              sequence="10"
               groups="point_of_sale.group_pos_user"/>
 </odoo>

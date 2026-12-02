@@ -11,7 +11,7 @@ Dự án học tập triển khai quản lý quán ăn bằng Odoo Community. PO
 - Quản lý tên, mã món, danh mục POS, giá bán, mô tả và trạng thái kinh doanh.
 - Tìm kiếm theo tên/mã, lọc danh mục và lọc món đang/ngừng kinh doanh.
 - Ràng buộc mã món duy nhất, tên/mã/danh mục bắt buộc và giá không âm.
-- Dashboard quản lý hiển thị doanh thu hôm nay, tổng đơn đã thanh toán, món đang kinh doanh, phiên POS đang mở, biểu đồ 7 ngày và đơn gần đây bằng dữ liệu Odoo.
+- Dashboard quản lý hiển thị doanh thu và số đơn hôm nay, bàn đang phục vụ, nhân viên/phiên đang làm việc, phiếu chờ, biểu đồ 7 ngày và đơn gần đây bằng dữ liệu Odoo.
 - Tạo sẵn Phở bò, Cơm gà, Bún bò và Trà đá trong database mới.
 
 ## Công nghệ và kiến trúc
@@ -104,22 +104,33 @@ Dự án học tập triển khai quản lý quán ăn bằng Odoo Community. PO
 10. Gán vai trò theo mục **Phân quyền** bên dưới. Không cần thiết lập kho hoặc nhập xuất kho cho luồng demo.
 11. Cập nhật danh sách ứng dụng nếu cần, rồi cài **POS Cash Handover**. Addon dùng lại quyền POS có sẵn: **Point of Sale / User** (thu ngân) và **Point of Sale / Administrator** (quản lý).
 
+### Cập nhật addon sau khi sửa source
+
+Giữ nguyên database và Docker volumes; cập nhật module hiện có bằng:
+
+```powershell
+docker compose exec -T odoo sh -lc 'odoo -d "$ODOO_DB_NAME" --db_host="$HOST" --db_port="$PORT" --db_user="$USER" --db_password="$PASSWORD" --http-port=18069 --stop-after-init -u pos_cash_handover,restaurant_management'
+docker compose restart odoo
+```
+
 > Inventory được giữ để tránh ảnh hưởng dữ liệu/phụ thuộc hiện tại; menu kho chỉ dành cho Admin. Không phát triển module riêng cho mua hàng, công thức chế biến, nhân sự hoặc đặt bàn; bàn ăn dùng `pos_restaurant` native của Odoo.
 
 ## Trạng thái instance đã xác minh
 
+- Instance hiện chạy Odoo 20, dù yêu cầu mới ghi Odoo 19. Đã chọn giữ nguyên Odoo 20/database hiện tại; không downgrade vì có nguy cơ làm hỏng database.
 - Database `restaurant_db` dùng locale tiếng Việt và công ty ở Việt Nam.
 - Đã cài `point_of_sale`, `pos_restaurant`, `stock`, `l10n_vn`, `restaurant_management` và `pos_cash_handover`; `purchase` không cài.
 - `stock`/Inventory vẫn được cài, dữ liệu được giữ nguyên; menu Inventory chỉ hiện với Admin.
 - `pos_restaurant` cung cấp sơ đồ bàn và kiểu phục vụ native. Odoo auto-install thêm `pos_hr_restaurant`, `pos_self_order`, `pos_online_payment_self_order` và `spreadsheet_dashboard_pos_restaurant`; các luồng self-order/thanh toán online không được cấu hình hoặc kiểm thử.
 - Addon `pos_cash_handover` bổ sung bàn giao tiền mặt và tái sử dụng nhóm POS User/Administrator.
-- Addon lưu số tiền mặt dự kiến vào hai trường bổ sung của `pos.session` lúc đóng phiên; không sửa các giá trị kế toán/POS gốc.
+- Addon lưu snapshot sau khi Odoo đóng phiên thành công; phiếu bàn giao lấy lại số dự kiến từ `get_closing_control_data()` của session đã đóng, không dùng snapshot cũ có thể bị chụp trước lúc hoàn tất. Không sửa các giá trị kế toán/POS gốc.
 - POS config `ca sang` (ID 2) giữ phương thức Card hiện có và được bổ sung phương thức Cash đã liên kết với journal Cash; đã bật cash control, chế độ nhà hàng, Dine In/Takeout và sơ đồ tầng gồm 6 bàn số 1–6. Bàn dùng nhãn số native của Odoo, không được định dạng tùy chỉnh thành “Bàn 01”.
 - POS config `ca chieu` được giữ nguyên vì đang có phiên mở tại thời điểm cấu hình; chưa có Cash method hoặc sơ đồ nhà hàng. Dùng `ca sang` để demo cấu hình nhà hàng đã thiết lập.
 - Bốn món mẫu có khả năng bán ở POS; dữ liệu tồn kho hiện có được giữ nguyên nhưng không thuộc quy trình sử dụng của dự án.
 - Odoo trả HTTP 200 tại `/web/login`; dữ liệu món, quầy và tồn kho đã được xác nhận còn sau khi restart Odoo.
 - Bộ test `restaurant_management` đã chạy: 4 test, 0 lỗi, 0 thất bại.
-- Test bàn giao ca đã chạy bằng `TransactionCase`; các fixture POS nằm trong giao dịch test và không tạo doanh thu thực.
+- Odoo test runner gần nhất: 25 test `pos_cash_handover` và 6 test `restaurant_management`, 0 lỗi/0 thất bại. Có cảnh báo về một attachment thiếu sẵn trong filestore; không can thiệp dữ liệu đó.
+- POS upgrade đã chạy trên database hiện tại; chưa kiểm thử tương tác POS/đóng ca thực tế trên trình duyệt. Dashboard và danh sách nhân viên chưa được xác minh trực quan qua đăng nhập.
 - Database có dữ liệu đơn hàng và phiên POS từ trước; nguồn gốc không được xác minh. Không tạo giao dịch POS hoặc thay đổi dữ liệu bán hàng trong lần tinh gọn này. Thanh toán POS đầu-cuối chưa được kiểm thử lại.
 
 ## Sử dụng
@@ -134,24 +145,29 @@ Dự án học tập triển khai quản lý quán ăn bằng Odoo Community. PO
 
 ### Dashboard quản lý và màn hình thu ngân
 
-- **Quản lý quán ăn → Tổng quan** dành cho Manager và Admin. Các chỉ số lấy trực tiếp từ đơn POS đã thanh toán, sản phẩm đang hoạt động và phiên POS; không có dữ liệu mẫu tạo riêng cho dashboard.
+- **Quản lý quán ăn → Tổng quan** dành cho Manager và Admin. Dashboard lấy doanh thu/đơn hôm nay từ POS, số bàn có đơn đang mở, nhân viên/phiên đang làm việc, phiếu chờ, tiền mặt từ payment line Cash và thiếu/thừa từ phiếu đã gửi/xác nhận trong ngày; không có số liệu mẫu.
 - Dashboard hiển thị tổng tiền đơn theo `amount_total` của đơn có trạng thái đã thanh toán/hoàn tất/xuất hóa đơn trong ngày theo múi giờ người dùng; biểu đồ dùng cùng nguồn dữ liệu trong 7 ngày gần nhất. Đây không phải số tiền mặt thực thu.
 - Từ dashboard có thể mở món ăn, đơn POS, báo cáo POS, bàn giao ca, hoặc quay về **màn hình POS thu ngân**.
 - Cashier tiếp tục dùng dashboard POS tiêu chuẩn của Odoo để mở phiên và bán hàng. Dashboard quản lý không thay đổi hay ghi đè nghiệp vụ POS hoặc dữ liệu tài chính.
 - Trong `ca sang`, nhân viên chọn Dine In để gắn đơn với bàn hoặc Takeout để bán mang đi. POS Restaurant native phân biệt bàn trống/đang có đơn; trạng thái “chờ thanh toán” riêng không được custom thêm.
 - POS navbar đã được mở rộng để lấy tên nhân viên, phiên/cấu hình POS và giờ bắt đầu từ session thực tế. Bundle POS trả HTTP 200 và chứa JS/XML extension; việc hiển thị trực tiếp trong POS chưa được kiểm thử trên trình duyệt.
+- Navbar POS cũng có nút **Bàn giao ca** mở các phiên đã đóng còn chờ xử lý và nút **Kết thúc ca** gọi luồng đóng phiên chuẩn `pos.closeSession()` của Odoo.
+- Màn hình thanh toán POS chỉ hiển thị phương thức tiền mặt cho cấu hình nhà hàng, có nút **Đủ tiền**, 50.000đ, 100.000đ, 200.000đ, 500.000đ và tiền thừa từ đơn native. Các nút chỉ tạo/cập nhật payment line Odoo; nếu thiếu Cash method sẽ báo rõ.
 
 ## Bàn giao tiền mặt ca POS
 
-1. Thu ngân đóng phiên bằng luồng chuẩn trong POS. Addon chụp **tiền mặt dự kiến** từ dữ liệu native của POS trước khi Odoo hoàn tất phiên; đây là số tiền mặt, không phải tổng doanh thu.
-2. Vào **Điểm bán hàng → Bàn giao ca**, tạo phiếu cho phiên POS đã đóng của chính thu ngân, nhập **Tiền thực đếm**, rồi chọn **Gửi phiếu**.
-3. Quản lý POS mở phiếu trạng thái **Đã gửi**, kiểm tra chênh lệch và chọn **Xác nhận**.
-4. Phiếu có trạng thái Nháp / Đã gửi / Đã xác nhận. Sau khi gửi, nội dung bị khóa; sau xác nhận không thể sửa hoặc xóa. Hệ thống lưu người và thời điểm gửi/xác nhận.
-5. Thu ngân chỉ thấy phiếu của mình; quản lý POS thấy phiếu trong các công ty đang hoạt động. Chỉ phiên đóng bằng luồng POS chuẩn sau khi cài addon, có dữ liệu tiền mặt dự kiến, mới đủ điều kiện tạo phiếu.
+1. Thu ngân đóng phiên bằng luồng chuẩn của POS.
+2. Mở bước **Bàn giao ca** trong POS hoặc **Điểm bán hàng → Bàn giao ca** sau khi đóng. Danh sách chỉ gồm phiên đã đóng, có Cash method/journal và đối soát native hợp lệ, chưa có phiếu. Thu ngân chỉ thấy phiên của mình; quản lý xem được mọi phiên đủ điều kiện.
+3. Bấm **Tạo phiếu bàn giao**. Phiên, thu ngân, ngày, tiền đầu ca, doanh thu tiền mặt và tiền dự kiến lấy từ closing-control của Odoo; thu ngân nhập **Tiền thực đếm** và ghi chú (nếu cần), lưu rồi **Gửi phiếu**.
+4. Chênh lệch tự tính = thực đếm − dự kiến. Thiếu hiển thị đỏ, khớp xanh lá, thừa xanh dương.
+5. Quản lý mở menu con **Phiếu bàn giao**, kiểm tra phiếu **Đã gửi** rồi bấm **Xác nhận**. Hệ thống lưu người và thời điểm gửi/xác nhận.
+6. Phiếu có trạng thái Nháp / Đã gửi / Đã xác nhận. Sau khi gửi, nội dung bị khóa; sau xác nhận không thể sửa hoặc xóa.
 
-Chênh lệch = tiền thực đếm − tiền mặt dự kiến. Addon không ghi đè số tiền hoặc bút toán của POS. Báo cáo phiên POS có sẵn vẫn là nguồn để xem doanh thu, số lượng đơn, tiền mặt dự kiến/thực đếm và chênh lệch; xem phiên hoặc màn hình đóng phiên POS để đối chiếu.
+Tiền dự kiến lấy từ `pos.session.get_closing_control_data()` **sau khi** Odoo đóng phiên thành công; không dùng tổng doanh thu hoặc tiền thực đếm để tính số dự kiến. Phải có phiên đóng, đúng một Cash method/journal hợp lệ, statement và giá trị `default_cash_details.amount` của Odoo. Số native bằng 0 hợp lệ; thiếu hoặc cấu hình Cash mơ hồ thì phiên không đủ điều kiện.
 
-Với session không có phương thức tiền mặt, addon coi tiền mặt dự kiến là `0.0`; nếu có phương thức Cash nhưng Odoo không cung cấp snapshot tiền mặt thì không cho tạo phiếu. Nhánh cashless và cấu hình Cash có snapshot được kiểm tra bằng runtime assertions; chưa thực hiện đóng một phiên bán hàng thật qua POS trong lần nâng cấp này.
+Addon không ghi đè số tiền hoặc bút toán POS. Báo cáo phiên POS của Odoo vẫn là nguồn để xem doanh thu và đối soát. Quản lý không tạo/gửi phiếu và thu ngân không xác nhận; các quyền này cũng được kiểm tra ở phía model, không chỉ ẩn nút trên giao diện.
+
+Không có JS/widget chọn phiên riêng trong addon trước khi sửa; `PosOpenUIButton` là widget native Odoo. Luồng mới dùng action Odoo `ir.actions.act_window` có `type` hợp lệ để mở danh sách phiên và form phiếu, tránh gọi action manager bằng kết quả RPC không phải window action.
 
 ### Phân quyền
 

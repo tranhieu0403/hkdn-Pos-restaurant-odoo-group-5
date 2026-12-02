@@ -2,7 +2,7 @@
     "name": "POS Cash Handover",
     "summary": "Track cashier cash handovers for closed POS sessions",
     "author": "Restaurant Management Project",
-    "version": "20.0.1.0.0",
+    "version": "20.0.2.1.0",
     "category": "Sales/Point of Sale",
     "license": "LGPL-3",
     "depends": ["point_of_sale"],

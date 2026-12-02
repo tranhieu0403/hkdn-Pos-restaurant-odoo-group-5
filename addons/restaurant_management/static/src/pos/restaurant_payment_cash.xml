@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="restaurant_management.RestaurantPaymentCash"
+       t-inherit="point_of_sale.PaymentScreenDue"
+       t-inherit-mode="extension">
+        <xpath expr="//section" position="after">
+            <div class="restaurant-cash-quick mt-2 px-2">
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <button class="btn btn-primary"
+                            t-on-click="() => this.setRestaurantCashAmount(this.orderTotalDue)">
+                        Đủ tiền
+                    </button>
+                    <button t-foreach="this.restaurantQuickCashAmounts"
+                            t-as="amount"
+                            t-key="amount"
+                            class="btn btn-outline-primary"
+                            t-on-click="() => this.setRestaurantCashAmount(amount)">
+                        <t t-out="this.pos.formatCurrency(amount)"/>
+                    </button>
+                </div>
+                <div class="text-center mt-2 fw-bold">
+                    Tiền thừa:
+                    <span class="text-success"
+                          t-out="this.pos.formatCurrency(this.restaurantChangeAmount)"/>
+                </div>
+            </div>
+        </xpath>
+    </t>
+</templates>
