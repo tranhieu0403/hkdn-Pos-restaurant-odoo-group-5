@@ -2,7 +2,7 @@
     "name": "Restaurant Management",
     "summary": "Manage restaurant dishes using Odoo products",
     "author": "Restaurant Management Project",
-    "version": "20.0.1.1.0",
+    "version": "20.0.1.2.0",
     "category": "Sales/Point of Sale",
     "license": "LGPL-3",
     "depends": ["point_of_sale", "pos_restaurant", "pos_cash_handover", "stock"],

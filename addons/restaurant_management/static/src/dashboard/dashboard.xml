@@ -8,8 +8,31 @@
                     <h1 class="h3 mb-1">Tổng quan</h1>
                     <div class="text-muted">Số liệu thực từ POS và sản phẩm · Hôm nay <t t-out="this.state.data ? this.state.data.today_label : ''"/></div>
                 </div>
-                <div class="d-flex flex-wrap gap-2">
-                    <button class="btn btn-outline-secondary" t-on-click="this.loadDashboard" t-att-disabled="this.state.loading">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <div class="btn-group" role="group" aria-label="Chọn khoảng thời gian">
+                        <button type="button"
+                                class="btn"
+                                t-att-class="this.state.period === 'today' ? 'btn-primary' : 'btn-outline-secondary'"
+                                t-on-click="() => this.setPeriod('today')"
+                                t-att-disabled="this.state.loading">
+                            Hôm nay
+                        </button>
+                        <button type="button"
+                                class="btn"
+                                t-att-class="this.state.period === '7d' ? 'btn-primary' : 'btn-outline-secondary'"
+                                t-on-click="() => this.setPeriod('7d')"
+                                t-att-disabled="this.state.loading">
+                            7 ngày
+                        </button>
+                        <button type="button"
+                                class="btn"
+                                t-att-class="this.state.period === '30d' ? 'btn-primary' : 'btn-outline-secondary'"
+                                t-on-click="() => this.setPeriod('30d')"
+                                t-att-disabled="this.state.loading">
+                            30 ngày
+                        </button>
+                    </div>
+                    <button class="btn btn-outline-secondary" t-on-click="() => this.loadDashboard()" t-att-disabled="this.state.loading">
                         Làm mới
                     </button>
                     <button class="btn btn-primary" t-on-click="this.openPos">
@@ -57,6 +80,9 @@
                                 <div>
                                     <div class="text-muted small mb-2">Phiên POS hôm nay</div>
                                     <div class="h4 mb-0" t-out="this.state.data.pos_session_count"/>
+                                    <span class="badge text-bg-light text-muted mt-2">
+                                        Đang mở: <t t-out="this.state.data.open_session_count"/>
+                                    </span>
                                 </div>
                                 <span class="o_restaurant_metric_icon"><i class="oi" data-icon="schedule" aria-hidden="true"/></span>
                             </div>
@@ -112,19 +138,13 @@
                         <article class="card o_restaurant_metric h-100">
                             <div class="card-body d-flex justify-content-between align-items-start">
                                 <div>
-                                    <div class="text-muted small mb-2">Tiền thiếu hôm nay</div>
-                                    <div class="h4 mb-0 text-danger" t-out="this.state.data.cash_shortage_today"/>
-                                </div>
-                                <span class="o_restaurant_metric_icon"><i class="oi" data-icon="trending_down" aria-hidden="true"/></span>
-                            </div>
-                        </article>
-                    </div>
-                    <div class="col-12 col-sm-6 col-xl-3">
-                        <article class="card o_restaurant_metric h-100">
-                            <div class="card-body d-flex justify-content-between align-items-start">
-                                <div>
-                                    <div class="text-muted small mb-2">Tiền thừa hôm nay</div>
-                                    <div class="h4 mb-0 text-primary" t-out="this.state.data.cash_surplus_today"/>
+                                    <div class="text-muted small mb-2">Chênh lệch bàn giao hôm nay</div>
+                                    <div class="small fw-semibold text-danger">
+                                        Thiếu: <span t-out="this.state.data.cash_shortage_today"/>
+                                    </div>
+                                    <div class="small fw-semibold text-primary mt-1">
+                                        Thừa: <span t-out="this.state.data.cash_surplus_today"/>
+                                    </div>
                                 </div>
                                 <span class="o_restaurant_metric_icon"><i class="oi" data-icon="trending_up" aria-hidden="true"/></span>
                             </div>
@@ -135,15 +155,20 @@
                 <section class="row g-3 mb-4">
                     <div class="col-12 col-xl-8">
                         <article class="card h-100">
-                            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
                                 <div>
-                                    <h2 class="h5 mb-1">Doanh thu 7 ngày gần nhất</h2>
-                                    <div class="small text-muted">Tổng tiền đơn POS đã thanh toán</div>
+                                    <h2 class="h5 mb-1">
+                                        Doanh thu <t t-out="this.state.data.period_label"/>
+                                    </h2>
+                                    <div class="small text-muted">
+                                        Tổng kỳ: <strong t-out="this.state.data.period_revenue"/> ·
+                                        <span t-out="this.state.data.period_order_count"/> đơn đã thanh toán
+                                    </div>
                                 </div>
                                 <span class="badge text-bg-light">Dữ liệu POS</span>
                             </div>
                             <div class="card-body o_restaurant_chart">
-                                <canvas t-ref="this.chart.ref" aria-label="Biểu đồ doanh thu 7 ngày gần nhất"/>
+                                <canvas t-ref="this.chart.ref" aria-label="Biểu đồ doanh thu POS"/>
                             </div>
                         </article>
                     </div>
@@ -155,6 +180,7 @@
                             <div class="card-body d-grid gap-2">
                                 <button class="btn btn-light text-start" t-on-click="() => this.openAction('restaurant_management.action_restaurant_dishes')">
                                     <i class="oi me-2 text-primary" data-icon="apps" aria-hidden="true"/> Sản phẩm &amp; món ăn
+                                    <span class="badge text-bg-light border float-end" t-out="this.state.data.active_dish_count"/>
                                 </button>
                                 <button class="btn btn-light text-start" t-on-click="() => this.openAction('restaurant_management.action_restaurant_dashboard_orders')">
                                     <i class="oi me-2 text-primary" data-icon="check" aria-hidden="true"/> Đơn hàng POS
@@ -173,44 +199,91 @@
                     </div>
                 </section>
 
-                <section class="card">
-                    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
-                        <div>
-                            <h2 class="h5 mb-1">Đơn hàng gần đây</h2>
-                            <div class="small text-muted">Đơn đã thanh toán trong POS</div>
-                        </div>
-                        <button class="btn btn-sm btn-outline-primary" t-on-click="() => this.openAction('restaurant_management.action_restaurant_dashboard_orders')">
-                            Xem tất cả
-                        </button>
+                <section class="row g-3">
+                    <div class="col-12 col-xl-5">
+                        <article class="card h-100">
+                            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                                <div>
+                                    <h2 class="h5 mb-1">Top 5 món bán chạy</h2>
+                                    <div class="small text-muted">Theo số lượng bán trong <t t-out="this.state.data.period_label"/></div>
+                                </div>
+                                <span class="badge text-bg-light" t-out="this.state.data.period_label"/>
+                            </div>
+                            <div class="card-body">
+                                <div t-if="this.state.data.top_dishes.length" class="d-flex flex-column gap-3">
+                                    <div t-foreach="this.state.data.top_dishes" t-as="dish" t-key="dish.product_id" class="o_restaurant_top_dish">
+                                        <div class="d-flex justify-content-between align-items-baseline gap-2 mb-1">
+                                            <div class="d-flex align-items-center gap-2 min-w-0">
+                                                <span class="badge rounded-pill o_restaurant_rank_badge" t-out="dish.rank"/>
+                                                <span class="fw-semibold text-truncate" t-out="dish.name"/>
+                                                <span t-if="dish.code" class="badge text-bg-light border small" t-out="dish.code"/>
+                                            </div>
+                                            <div class="text-end flex-shrink-0 small">
+                                                <strong t-out="dish.qty"/> phần ·
+                                                <span class="text-muted" t-out="dish.revenue"/>
+                                            </div>
+                                        </div>
+                                        <div class="progress" style="height: 6px;">
+                                            <div class="progress-bar o_restaurant_progress"
+                                                 role="progressbar"
+                                                 t-attf-style="width: {{ dish.share_pct }}%"
+                                                 t-att-aria-valuenow="dish.share_pct"
+                                                 aria-valuemin="0"
+                                                 aria-valuemax="100"/>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div t-else="" class="text-center text-muted py-4">
+                                    Chưa có dữ liệu bán món trong khoảng thời gian này.
+                                </div>
+                            </div>
+                        </article>
                     </div>
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0">
-                            <thead class="table-light">
-                                <tr>
-                                    <th scope="col">Đơn hàng</th>
-                                    <th scope="col">Thời gian</th>
-                                    <th scope="col">Thu ngân</th>
-                                    <th scope="col" class="text-end">Tổng tiền</th>
-                                    <th scope="col">Trạng thái</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr t-foreach="this.state.data.recent_orders" t-as="order" t-key="order.id">
-                                    <td class="fw-semibold" t-out="order.name"/>
-                                    <td t-out="order.date_order"/>
-                                    <td t-out="order.cashier"/>
-                                    <td class="text-end" t-out="order.amount"/>
-                                    <td>
-                                        <span t-if="order.state === 'paid'" class="badge text-bg-success">Đã thanh toán</span>
-                                        <span t-elif="order.state === 'done'" class="badge text-bg-primary">Hoàn tất</span>
-                                        <span t-else="" class="badge text-bg-info">Đã xuất hóa đơn</span>
-                                    </td>
-                                </tr>
-                                <tr t-if="!this.state.data.recent_orders.length">
-                                    <td colspan="5" class="text-center text-muted py-4">Chưa có đơn hàng đã thanh toán.</td>
-                                </tr>
-                            </tbody>
-                        </table>
+                    <div class="col-12 col-xl-7">
+                        <article class="card h-100">
+                            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                                <div>
+                                    <h2 class="h5 mb-1">Đơn hàng gần đây</h2>
+                                    <div class="small text-muted">Đơn đã thanh toán trong POS</div>
+                                </div>
+                                <button class="btn btn-sm btn-outline-primary" t-on-click="() => this.openAction('restaurant_management.action_restaurant_dashboard_orders')">
+                                    Xem tất cả
+                                </button>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th scope="col">Đơn hàng</th>
+                                            <th scope="col">Thời gian</th>
+                                            <th scope="col">Thu ngân</th>
+                                            <th scope="col" class="text-end">Tổng tiền</th>
+                                            <th scope="col">Trạng thái</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr t-foreach="this.state.data.recent_orders"
+                                            t-as="order"
+                                            t-key="order.id"
+                                            class="o_restaurant_order_row"
+                                            t-on-click="() => this.openOrder(order.id)">
+                                            <td class="fw-semibold" t-out="order.name"/>
+                                            <td t-out="order.date_order"/>
+                                            <td t-out="order.cashier"/>
+                                            <td class="text-end" t-out="order.amount"/>
+                                            <td>
+                                                <span t-if="order.state === 'paid'" class="badge text-bg-success">Đã thanh toán</span>
+                                                <span t-elif="order.state === 'done'" class="badge text-bg-primary">Hoàn tất</span>
+                                                <span t-else="" class="badge text-bg-info">Đã xuất hóa đơn</span>
+                                            </td>
+                                        </tr>
+                                        <tr t-if="!this.state.data.recent_orders.length">
+                                            <td colspan="5" class="text-center text-muted py-4">Chưa có đơn hàng đã thanh toán.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </article>
                     </div>
                 </section>
             </t>

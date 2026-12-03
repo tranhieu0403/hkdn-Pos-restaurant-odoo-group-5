@@ -1,5 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="view_product_template_restaurant_kanban" model="ir.ui.view">
+        <field name="name">product.template.restaurant.kanban</field>
+        <field name="model">product.template</field>
+        <field name="arch" type="xml">
+            <kanban default_order="name">
+                <field name="currency_id"/>
+                <field name="available_in_pos"/>
+                <field name="active"/>
+                <templates>
+                    <t t-name="card" class="flex-row">
+                        <main class="pe-2">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                <field name="name" class="fw-bold fs-5"/>
+                                <span t-if="record.restaurant_code.value" class="badge text-bg-light border">
+                                    <field name="restaurant_code"/>
+                                </span>
+                            </div>
+                            <div class="mb-2">
+                                <strong class="text-primary">
+                                    <field name="list_price" widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                                </strong>
+                            </div>
+                            <field name="pos_categ_ids" widget="many2many_tags"/>
+                            <div class="mt-2 d-flex flex-wrap gap-1">
+                                <span t-if="record.available_in_pos.raw_value" class="badge text-bg-success">Bán trên POS</span>
+                                <span t-else="" class="badge text-bg-secondary">Tạm ẩn POS</span>
+                                <span t-if="!record.active.raw_value" class="badge text-bg-danger">Ngừng kinh doanh</span>
+                            </div>
+                        </main>
+                        <aside>
+                            <field name="image_128" widget="image" alt="Món ăn" options="{'img_class': 'object-fit-cover rounded'}"/>
+                        </aside>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
     <record id="view_product_template_restaurant_list" model="ir.ui.view">
         <field name="name">product.template.restaurant.list</field>
         <field name="model">product.template</field>
@@ -9,7 +47,7 @@
                 <field name="name"/>
                 <field name="pos_categ_ids" widget="many2many_tags"/>
                 <field name="list_price"/>
-                <field name="available_in_pos"/>
+                <field name="available_in_pos" widget="boolean_toggle"/>
                 <field name="active" widget="boolean_toggle"/>
             </list>
         </field>
@@ -23,6 +61,7 @@
                 <sheet>
                     <field name="is_restaurant_dish" invisible="1"/>
                     <widget name="web_ribbon" title="Ngừng kinh doanh" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="image_1920" widget="image" class="oe_avatar" options="{'preview_image': 'image_128'}"/>
                     <div class="oe_title">
                         <label for="name" string="Tên món"/>
                         <h1>
@@ -58,6 +97,9 @@
                 <field name="pos_categ_ids"/>
                 <filter name="active_dishes" string="Đang kinh doanh" domain="[('active', '=', True)]"/>
                 <filter name="archived_dishes" string="Ngừng kinh doanh" domain="[('active', '=', False)]"/>
+                <separator/>
+                <filter name="pos_available" string="Đang bán trên POS" domain="[('available_in_pos', '=', True)]"/>
+                <filter name="pos_hidden" string="Tạm ẩn khỏi POS" domain="[('available_in_pos', '=', False)]"/>
             </search>
         </field>
     </record>
@@ -65,10 +107,31 @@
     <record id="action_restaurant_dishes" model="ir.actions.act_window">
         <field name="name">Món ăn</field>
         <field name="res_model">product.template</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">kanban,list,form</field>
         <field name="search_view_id" ref="view_product_template_restaurant_search"/>
         <field name="domain">[('is_restaurant_dish', '=', True)]</field>
         <field name="context">{'default_is_restaurant_dish': True}</field>
+    </record>
+
+    <record id="action_restaurant_dishes_view_kanban" model="ir.actions.act_window.view">
+        <field name="sequence" eval="1"/>
+        <field name="view_mode">kanban</field>
+        <field name="view_id" ref="view_product_template_restaurant_kanban"/>
+        <field name="act_window_id" ref="action_restaurant_dishes"/>
+    </record>
+
+    <record id="action_restaurant_dishes_view_list" model="ir.actions.act_window.view">
+        <field name="sequence" eval="2"/>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_product_template_restaurant_list"/>
+        <field name="act_window_id" ref="action_restaurant_dishes"/>
+    </record>
+
+    <record id="action_restaurant_dishes_view_form" model="ir.actions.act_window.view">
+        <field name="sequence" eval="3"/>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_product_template_restaurant_form"/>
+        <field name="act_window_id" ref="action_restaurant_dishes"/>
     </record>
 
     <record id="action_restaurant_dashboard" model="ir.actions.client">

@@ -11,19 +11,25 @@ export class RestaurantDashboard extends Component {
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
-        this.state = proxy({ loading: true, error: null, data: null });
+        this.state = proxy({
+            loading: true,
+            error: null,
+            data: null,
+            period: "7d",
+        });
         this.chart = useChart(() => this.getChartConfig());
         onWillStart(() => this.loadDashboard());
     }
 
-    async loadDashboard() {
+    async loadDashboard(period = this.state.period) {
         this.state.loading = true;
         this.state.error = null;
+        this.state.period = period;
         try {
             this.state.data = await this.orm.call(
                 "restaurant.management.dashboard",
                 "get_dashboard_data",
-                []
+                [period]
             );
         } catch (error) {
             this.state.error = error.message || "Không thể tải dữ liệu tổng quan.";
@@ -33,13 +39,26 @@ export class RestaurantDashboard extends Component {
         }
     }
 
+    setPeriod(period) {
+        if (this.state.loading || this.state.period === period) {
+            return;
+        }
+        return this.loadDashboard(period);
+    }
+
     getChartConfig() {
-        const data = this.state.data;
+        const data = this.state.data || {
+            chart_labels: [],
+            chart_values: [],
+            currency_symbol: "",
+            period: this.state.period,
+        };
         const numberFormat = new Intl.NumberFormat("vi-VN", {
             maximumFractionDigits: 0,
         });
+        const isToday = data.period === "today";
         return {
-            type: "line",
+            type: isToday ? "bar" : "line",
             data: {
                 labels: data.chart_labels,
                 datasets: [
@@ -47,12 +66,15 @@ export class RestaurantDashboard extends Component {
                         label: "Doanh thu",
                         data: data.chart_values,
                         borderColor: "#714B67",
-                        backgroundColor: "rgba(113, 75, 103, 0.14)",
+                        backgroundColor: isToday
+                            ? "rgba(113, 75, 103, 0.72)"
+                            : "rgba(113, 75, 103, 0.14)",
                         pointBackgroundColor: "#714B67",
-                        pointRadius: 3,
+                        pointRadius: data.period === "30d" ? 2 : 3,
                         pointHoverRadius: 5,
-                        borderWidth: 3,
-                        fill: true,
+                        borderWidth: isToday ? 1 : 3,
+                        borderRadius: isToday ? 4 : 0,
+                        fill: !isToday,
                         tension: 0.3,
                     },
                 ],
@@ -86,6 +108,16 @@ export class RestaurantDashboard extends Component {
 
     openAction(xmlid) {
         return this.action.doAction(xmlid);
+    }
+
+    openOrder(orderId) {
+        return this.action.doAction({
+            type: "ir.actions.act_window",
+            res_model: "pos.order",
+            res_id: orderId,
+            views: [[false, "form"]],
+            target: "current",
+        });
     }
 
     openPos() {
