@@ -146,29 +146,103 @@ Ghi chú kiểm thử: sau dòng tổng kết test, tiến trình Odoo CLI ghi l
 ## 5. Danh sách ảnh minh chứng cần chụp
 
 1. Docker Desktop đang chạy và `docker compose ps` hiển thị hai service.
+
+   ![Docker Desktop chạy hai service db và odoo](images/01-docker-desktop.jpg)
+
 2. Trang đăng nhập hoặc Apps của Odoo trên trình duyệt.
+
+   ![Trang đăng nhập Odoo trên trình duyệt](images/02-odoo-login.png)
+
 3. Danh sách Apps có POS, Inventory và Restaurant Management.
+
+   ![Danh sách Ứng dụng đã cài gồm POS, Nhà hàng, Tồn kho và Restaurant Management](images/03-apps-installed.jpg)
+
 4. List món ăn có bốn dữ liệu minh họa.
+
+   ![Danh sách bốn món ăn mẫu trong Quản lý quán ăn](images/04-dishes-list.png)
+
 5. Form chi tiết một món (tên, mã, danh mục, giá, mô tả).
+
+   ![Form chi tiết món Phở bò](images/05-dish-form.png)
+
 6. Thông báo lỗi khi nhập mã trùng hoặc giá âm.
+
+   ![Thông báo lỗi xác nhận khi nhập mã món trùng](images/06-dish-validation-error.png)
+
 7. Bộ lọc món đang kinh doanh/ngừng kinh doanh.
+
+   ![Bộ lọc trạng thái kinh doanh và bán trên POS](images/07-dish-filters.png)
+
 8. POS hiển thị món được đánh dấu khả dụng.
+
+   ![Màn hình POS hiển thị danh mục Món chính, Đồ uống và các món ăn của quán](images/08-pos-dishes-and-navbar.png)
+
 9. Giao diện người dùng Cashier không hiển thị menu Inventory.
+
+   ![Menu của tài khoản Thu ngân (Cashier) không hiển thị Tồn kho và Quản lý quán ăn](images/09-cashier-no-inventory.png)
+
 10. Containers sau restart và dữ liệu món vẫn còn.
+
+    ![Khởi động lại container odoo và xác nhận cả db lẫn odoo đều healthy](images/10a-restart-containers-healthy.jpg)
+
+    ![Danh sách bốn món ăn vẫn giữ nguyên đầy đủ sau khi restart container](images/10b-dishes-persisted-after-restart.png)
 11. Danh sách **Bàn giao ca** với trạng thái, tìm kiếm và Group By.
+
+    ![Danh sách Bàn giao ca nhóm theo Phiên POS, Thu ngân và Trạng thái](images/11-handover-list-groupby.png)
+
 12. Phiếu Nháp có tiền dự kiến, ô nhập tiền thực đếm và chênh lệch.
+
+    ![Phiếu bàn giao Nháp hiển thị tiền đầu ca, doanh thu tiền mặt, dự kiến, thực đếm và chênh lệch thiếu màu đỏ](images/12-handover-draft.png)
+
 13. Phiếu Đã gửi khóa trường nhập và chờ quản lý.
+
+    ![Phiếu bàn giao Đã gửi khóa chỉnh sửa và ghi nhận Chatter](images/13-handover-submitted.png)
+
 14. Phiếu Đã xác nhận hiển thị người xác nhận và thời gian.
+
+    ![Phiếu bàn giao Đã xác nhận hiển thị người gửi, người nhận, thời gian và lịch sử Chatter](images/14-handover-confirmed.png)
+
 15. So sánh quyền xem phiếu của thu ngân và quản lý POS.
+
+    ![Danh sách phiếu bàn giao góc nhìn Thu ngân (chỉ xem phiếu của mình, không có quyền xác nhận)](images/15-handover-cashier-view.png)
+
 16. Dashboard quản lý: KPI doanh thu, đơn, bàn, nhân viên/phiên, bàn giao, biểu đồ doanh thu, điều hướng và đơn gần đây.
+
+    ![Dashboard quản lý quán ăn với 8 thẻ KPI, biểu đồ doanh thu 7 ngày và khối điều hướng](images/16-dashboard-overview.png)
 17. Danh sách nhóm quyền Admin, Manager và Cashier trong Settings.
+
+    ![Danh sách tài khoản và nhóm quyền Admin, Manager và Cashier](images/17-user-role-groups.png)
+
 18. Cấu hình `ca sang` hiển thị Dine In/Takeout, phương thức Cash và floor sáu bàn.
+
+    ![Cấu hình quầy POS nhà hàng Ca sáng với Dùng tại chỗ/Mang đi, Tầng 1 và Tiền mặt/Thẻ](images/18-pos-config-ca-sang.png)
+
 19. POS Restaurant mở sơ đồ bàn và chọn một bàn; chụp sau khi kiểm thử trên phiên an toàn.
+
+    ![Sơ đồ bàn POS Restaurant trên quầy Ca sáng](images/19-pos-floor-tables.png)
+
 20. POS navbar có cashier, session và giờ bắt đầu; chụp sau khi xác minh trên POS UI.
+
+    ![Thanh Navbar POS hiển thị phiên Ca sáng/00002, giờ bắt đầu, nút Bàn giao ca và Kết thúc ca](images/08-pos-dishes-and-navbar.png)
+
 21. Giao diện Kanban món ăn có ảnh và nút bật/tắt nhanh bán trên POS.
+
+    ![Giao diện Kanban món ăn với bốn món mẫu](images/21-dishes-kanban.png)
+
 22. Dashboard quản lý ở chế độ lọc Hôm nay / 7 ngày / 30 ngày kèm bảng Top 5 món bán chạy.
+
+    ![Dashboard quản lý ở chế độ lọc Hôm nay hiển thị biểu đồ cột doanh thu theo giờ](images/22-dashboard-filter-today.png)
 23. Popup Quản lý **Trả về nháp** có lý do, banner cảnh báo vàng và lịch sử **Chatter** trên phiếu bàn giao.
+
+    ![Popup Quản lý nhập lý do trả phiếu bàn giao BH/2026/0044 về nháp](images/23a-handover-reject-wizard.png)
+
+    ![Phiếu BH/2026/0044 sau khi trả về nháp hiển thị banner cảnh báo vàng và lịch sử kiểm toán Chatter](images/23b-handover-rejected-banner-chatter.png)
 24. File PDF **Biên bản bàn giao tiền mặt ca POS** sau khi bấm nút **In biên bản**.
+
+    ![Biên bản bàn giao tiền mặt ca POS xuất PDF](images/24-handover-pdf-report.png)
+
+    ![Z Report phiên Ca sáng/00002 đối chiếu khớp doanh thu tiền mặt 160.000 đ](images/24b-pos-z-report.png)
+
 25. Ảnh thử nghiệm đối chiếu trên bản **Odoo Education Enterprise** (POS Restaurant / Kitchen Display / Self-Order).
 
 Không chụp hoặc chia sẻ `.env`, mật khẩu database, mật khẩu master hay thông tin đăng nhập.
