@@ -8,7 +8,7 @@
                  class="d-none d-xl-flex flex-column small lh-sm text-start px-2">
                 <span class="fw-semibold">
                     <i class="oi oi-fw me-1" data-icon="person" aria-hidden="true"/>
-                    <t t-out="this.pos.session.user_id?.name || ''"/>
+                    <t t-out="this.pos.getCashier?.()?.name || this.pos.user?.name || this.pos.session.user_id?.name || ''"/>
                 </span>
                 <span class="text-muted">
                     <t t-out="this.pos.session.name"/>

@@ -239,7 +239,7 @@ class TestPosCashHandover(TransactionCase):
         self.assertEqual(
             self.env["pos.cash.handover"]
             .with_user(self.manager)
-            .search_count([]),
+            .search_count([("id", "=", handover.id)]),
             1,
         )
         with self.assertRaises(AccessError):
@@ -425,8 +425,9 @@ class TestPosCashHandover(TransactionCase):
             self.env["pos.cash.handover"]._check_pos_session(session)
 
     def test_search_filter_and_group_by_fields_are_available(self):
-        self._create_handover()
-        self._create_other_handover()
+        first = self._create_handover()
+        second = self._create_other_handover()
+        created_ids = [first.id, second.id]
         model = self.env["ir.model"]._get("pos.cash.handover")
         views = self.env["ir.ui.view"].search(
             [("model", "=", "pos.cash.handover")]
@@ -441,12 +442,24 @@ class TestPosCashHandover(TransactionCase):
         self.assertIn("group_by_state", search_view.arch_db)
         self.assertIn("group_by_session", search_view.arch_db)
         handovers = self.env["pos.cash.handover"]
-        self.assertEqual(handovers.with_user(self.cashier).search_count([]), 1)
         self.assertEqual(
-            handovers.with_user(self.other_cashier).search_count([]),
+            handovers.with_user(self.cashier).search_count(
+                [("id", "in", created_ids)]
+            ),
             1,
         )
-        self.assertEqual(handovers.with_user(self.manager).search_count([]), 2)
+        self.assertEqual(
+            handovers.with_user(self.other_cashier).search_count(
+                [("id", "in", created_ids)]
+            ),
+            1,
+        )
+        self.assertEqual(
+            handovers.with_user(self.manager).search_count(
+                [("id", "in", created_ids)]
+            ),
+            2,
+        )
 
     def test_cashless_session_without_cash_method_is_not_eligible(self):
         non_cash_method = self.config.payment_method_ids.filtered(

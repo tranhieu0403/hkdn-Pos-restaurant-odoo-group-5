@@ -5,7 +5,7 @@ set -euo pipefail
 : "${ODOO_DB_NAME:?Configure ODOO_DB_NAME in .env}"
 
 umask 077
-printf '[options]\nadmin_passwd = %s\n' "$ODOO_MASTER_PASSWORD" > /tmp/restaurant-odoo.conf
+printf '[options]\nadmin_passwd = %s\ndata_dir = /var/lib/odoo\n' "$ODOO_MASTER_PASSWORD" > /tmp/restaurant-odoo.conf
 export ODOO_RC=/tmp/restaurant-odoo.conf
 
 exec /entrypoint.sh -- server \

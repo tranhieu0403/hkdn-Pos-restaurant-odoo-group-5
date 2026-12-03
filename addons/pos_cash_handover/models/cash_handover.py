@@ -491,9 +491,12 @@ class PosCashHandover(models.Model):
             ):
                 raise ValidationError("Thông tin gửi và xác nhận được hệ thống tự ghi.")
 
-            session = self.env["pos.session"].browse(
-                vals.get("pos_session_id")
-            ).exists()
+            session_id = vals.get("pos_session_id") or self.env.context.get(
+                "default_pos_session_id"
+            )
+            if session_id and not vals.get("pos_session_id"):
+                vals["pos_session_id"] = session_id
+            session = self.env["pos.session"].browse(session_id).exists()
             if not session:
                 raise ValidationError("Hãy chọn một phiên POS hợp lệ.")
             session.check_access("read")
