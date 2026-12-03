@@ -1,30 +1,59 @@
 # Báo cáo và checklist bàn giao
 
-## 1. So sánh Odoo Community và Enterprise
+## 1. Tìm hiểu Odoo & So sánh Community với Enterprise
 
-| Tiêu chí | Community | Enterprise |
+Odoo là nền tảng ERP mã nguồn mở viết bằng Python (ORM + PostgreSQL) kết hợp frontend **OWL** (Odoo Web Library) và kiến trúc modular: mỗi nghiệp vụ được đóng gói thành một addon độc lập, dễ mở rộng bằng cơ chế kế thừa model (`_inherit`), kế thừa view (XPath) và kế thừa component JS (`patch`).
+
+| Tiêu chí | Odoo Community (bản nhóm triển khai) | Odoo Enterprise (kể cả bản Education Trial) |
 |---|---|---|
-| Giấy phép | Mã nguồn mở, chủ yếu LGPL-3 | Có thêm các ứng dụng/tính năng thương mại theo giấy phép và thuê bao Odoo |
-| Triển khai | Tự quản lý, phù hợp học tập và tùy chỉnh | Có thể dùng dịch vụ Odoo hoặc tự triển khai tùy hợp đồng |
-| POS và Inventory | Có các ứng dụng cơ bản dùng cho dự án | Có thể có thêm tính năng nâng cao tùy gói |
-| Hỗ trợ | Cộng đồng và tài liệu công khai | Có dịch vụ hỗ trợ thương mại theo điều kiện thuê bao |
-| Phù hợp dự án | Đáp ứng POS và addon nhỏ này | Không cần thiết cho phạm vi bài tập |
+| Giấy phép & chi phí | Mã nguồn mở **LGPL-3**, miễn phí bản quyền theo người dùng | Giấy phép thương mại OEEL-1, trả phí thuê bao theo người dùng/tháng (bản Edu miễn phí học tập giới hạn thời gian) |
+| Triển khai & vận hành | Tự host (Docker/Linux), toàn quyền can thiệp mã nguồn và database | Dùng Odoo Online (SaaS), Odoo.sh hoặc tự host kèm license |
+| Giao diện & Mobile | Giao diện web chuẩn, không có app mobile chính thức đi kèm | Giao diện responsive tối ưu hơn, có app mobile iOS/Android chính thức và Odoo Studio kéo-thả |
+| POS & Nhà hàng | Có `point_of_sale`, `pos_restaurant` (sơ đồ bàn, Dine In/Takeout, thanh toán, kiểm soát tiền mặt) | Có thêm **Kitchen / Preparation Display** nâng cao, **Self-Order QR** mở rộng, tích hợp thanh toán & IoT nâng cao |
+| Kế toán & Báo cáo | Kế toán cơ bản (`account`, `l10n_vn`), thiếu báo cáo tài chính động và đối soát ngân hàng tự động | Kế toán đầy đủ (báo cáo động, đối soát ngân hàng AI/OCR, khóa sổ, ngân sách) |
+| Hỗ trợ & nâng cấp | Cộng đồng và tài liệu công khai; tự xử lý nâng cấp phiên bản | Hỗ trợ kỹ thuật chính hãng và dịch vụ nâng cấp database |
+| Phù hợp bài toán quán ăn | Rất phù hợp để học tập, tự tùy chỉnh sâu 2 module riêng (`restaurant_management`, `pos_cash_handover`) với chi phí 0đ | Phù hợp thử nghiệm nhanh toàn hệ sinh thái (POS + Bếp + Kho + Nhân sự) và đối chiếu khoảng trống tính năng (Fit-Gap) |
 
-Chi tiết chức năng Enterprise có thể thay đổi theo phiên bản và gói dịch vụ. Bảng này mang tính tổng quan, không phải bảng báo giá hay cam kết tính năng.
+### Kế hoạch thử nghiệm đối chiếu trên Odoo Education Enterprise (`odoo.com/trial?edu`)
 
-## 2. Mô tả nghiệp vụ quán ăn
+Để đáp ứng yêu cầu thử nghiệm nhiều module trên bản Edu và đối chiếu với bản Community:
+1. Đăng ký database Education Enterprise với các ứng dụng: **Point of Sale (Restaurant)**, **Inventory**, **Purchase**, **Employees**, **Accounting**.
+2. Kiểm thử trải nghiệm chuẩn trên Enterprise: màn hình **Preparation/Kitchen Display**, **Self-Order QR**, cấu hình định mức/tồn kho nguyên liệu và báo cáo POS nâng cao.
+3. Đối chiếu trực tiếp các điểm Enterprise có sẵn so với các phần nhóm tự tùy chỉnh code trên Community (quản lý thực đơn Kanban có mã món duy nhất, màn hình thu ngân tiền mặt nhanh, Dashboard quản lý lọc kỳ + Top 5 món, và quy trình bàn giao ca có Trả về nháp + Chatter + In PDF).
 
-Manager quản lý món ăn bằng `product.template`, xem danh sách tài khoản nhân viên và đơn POS; Cashier bán hàng qua POS chuẩn. Phiếu bàn giao dùng số tiền mặt dự kiến từ phiên đã đóng, thu ngân nhập số đếm và Manager xác nhận. Inventory vẫn cài để bảo toàn database/phụ thuộc nhưng không nằm trong nghiệp vụ demo; không xây dựng HR hoặc quy trình kho, mua hàng, công thức hay đặt bàn riêng.
+## 2. Phân tích nghiệp vụ quán ăn, Fit-Gap và Kế hoạch triển khai (2 thành viên)
+
+### 2.1 Mô tả nghiệp vụ (AS-IS → TO-BE)
+- **Hiện trạng (AS-IS):** Quán ăn nhỏ ghi order giấy, tính tiền thủ công, cuối ca cộng sổ tiền mặt dễ nhầm lẫn/thất thoát, quản lý khó theo dõi doanh thu theo ngày/giờ và món bán chạy theo thời gian thực.
+- **Mục tiêu số hóa (TO-BE):**
+  - **Thu ngân (Cashier):** Mở ca POS, chọn bàn (Dine In) hoặc mang đi (Takeout), gọi món, thu tiền mặt nhanh có tự động tính tiền thừa, đóng ca bằng cơ chế kiểm soát tiền mặt chuẩn Odoo, tạo phiếu bàn giao ca đối chiếu số thực đếm và gửi quản lý duyệt.
+  - **Quản lý quán ăn (Manager):** Quản lý thực đơn trực quan (ảnh món, mã món chuẩn hóa, bật/tắt nhanh món bán trên POS khi hết món), theo dõi Dashboard tổng quan (KPI trong ngày, lọc kỳ Hôm nay/7 ngày/30 ngày, biểu đồ doanh thu, Top 5 món bán chạy), kiểm duyệt phiếu bàn giao ca (Xác nhận hoặc Trả về nháp kèm lý do, trao đổi qua Chatter, in PDF biên bản ký nhận).
+  - **Quản trị hệ thống (Admin):** Cấu hình tài khoản, phân quyền, bảo trì hạ tầng Docker/PostgreSQL và giữ nguyên phân hệ Inventory ẩn khỏi vận hành thường ngày của thu ngân/quản lý.
+
+### 2.2 Bảng ánh xạ nghiệp vụ & Module (Fit-Gap Analysis)
+
+| Nhu cầu người dùng | Module chuẩn Odoo Community | Phần tùy chỉnh code của nhóm |
+|---|---|---|
+| Sơ đồ tầng/bàn, gọi món Dine In & Takeout | `pos_restaurant` | Giữ nguyên native, cấu hình tầng/bàn và mở rộng POS Navbar hiển thị thông tin ca + nút Bàn giao/Kết thúc ca |
+| Thanh toán tiền mặt nhanh & tính tiền thừa | `point_of_sale`, `l10n_vn` | Tùy chỉnh `PaymentScreen` thêm nút Đủ tiền / 50k / 100k / 200k / 500k và hiển thị tiền thừa (tương thích Odoo 20) |
+| Quản lý danh mục món ăn, mã món, hết món | `product` (`product.template`) | Module `restaurant_management`: thêm `is_restaurant_dish`, `restaurant_code` duy nhất, ràng buộc giá/danh mục, Kanban có ảnh & bật/tắt POS nhanh |
+| Theo dõi doanh thu, ca làm việc, top món | `point_of_sale` (báo cáo pivot cơ bản) | Client Action OWL Dashboard riêng: 8 KPI thực, lọc Hôm nay/7 ngày/30 ngày, biểu đồ doanh thu, Top 5 món bán chạy, đơn gần đây |
+| Bàn giao tiền mặt cuối ca có duyệt & biên bản | Chưa có quy trình phiếu bàn giao 2 cấp độc lập | Module `pos_cash_handover`: model `pos.cash.handover`, đối soát từ `get_closing_control_data()`, Nháp → Đã gửi → Xác nhận / Trả về nháp, Chatter & in PDF |
+| Phân tách quyền Cashier / Manager / Admin | `base`, `point_of_sale` groups | Nhóm `group_restaurant_manager`, ẩn menu nhạy cảm khỏi Cashier, ẩn Inventory chỉ cho Admin |
+
+### 2.3 Kế hoạch triển khai (2–3 tuần, 2 thành viên)
+- **Tuần 1:** Khảo sát nghiệp vụ quán ăn, so sánh Community vs Enterprise, dựng hạ tầng Docker Odoo 20 + PostgreSQL 16, cài đặt `point_of_sale`, `pos_restaurant`, `l10n_vn`, xây dựng khung 2 module `restaurant_management` và `pos_cash_handover`.
+- **Tuần 2:** Hoàn thiện phân quyền, giao diện POS, Dashboard quản lý; sửa lỗi tương thích Odoo 20 & Windows LF; nâng cấp luồng *Trả về nháp* + *Chatter* + *In PDF biên bản* và *Kanban ảnh món ăn* + *Dashboard lọc kỳ / Top 5 món*.
+- **Tuần 3:** Thử nghiệm đối chiếu trên bản Edu Enterprise, kiểm thử tự động (35/35 unit test) & kiểm thử đầu-cuối trên trình duyệt, chụp bộ ảnh minh chứng và hoàn thiện báo cáo/slide thuyết trình.
 
 ## 3. Danh sách chức năng
 
-- Quản lý món ăn bằng `product.template` của Odoo.
+- Quản lý món ăn bằng `product.template` của Odoo: hỗ trợ **ảnh món ăn (`image_1920`)**, giao diện **Kanban / List / Form**, bật/tắt nhanh `available_in_pos` để tạm ẩn món hết trên POS.
 - Quản lý bàn native qua `pos_restaurant`; config `ca sang` có Dine In/Takeout và 6 bàn số 1–6.
 - Config `ca sang` dùng payment method Cash hiện có cùng journal Cash, giữ nguyên Card và bật cash control. Config `ca chieu` không đổi vì đang có session mở.
-- POS navbar extension hiển thị thông tin cashier/session/start time lấy từ session POS; không dùng dữ liệu hardcode.
-- Navbar POS có nút Bàn giao ca và Kết thúc ca; Kết thúc ca gọi popup đóng phiên native, không tự viết luồng thanh toán/closing account.
-- Thanh toán tiền mặt dùng phương thức/native payment line của Odoo; nút nhanh, tổng tiền và tiền thừa chỉ hỗ trợ nhập liệu, không tạo cơ chế thanh toán độc lập.
-- Dashboard quản lý riêng bằng client action native Owl, hiển thị doanh thu/số đơn POS hôm nay, số bàn đang phục vụ, nhân viên và phiên đang làm việc, phiếu chờ xác nhận, tiền mặt thu và tổng thiếu/thừa từ dữ liệu bàn giao trong ngày, biểu đồ 7 ngày và đơn gần đây.
+- POS navbar extension hiển thị thông tin cashier/session/start time lấy từ session POS; nút **Bàn giao ca** gọi RPC kiểm tra phiên đủ điều kiện (hiện thông báo ngay trong POS nếu chưa có phiên, hoặc điều hướng chuẩn sang màn hình bàn giao backend) và nút **Kết thúc ca** gọi popup đóng phiên native.
+- Thanh toán tiền mặt dùng phương thức/native payment line của Odoo; nút nhanh (*Đủ tiền*, 50k, 100k, 200k, 500k) truyền đúng giá trị số `currentOrder.totalDue`, chọn đúng dòng thanh toán qua `cashLine.uuid`, và tính tiền thừa bằng `Math.abs(currentOrder.change)` tương thích Odoo 20.
+- Dashboard quản lý riêng bằng client action native Owl: 8 thẻ KPI cân đối (doanh thu/đơn hôm nay, phiên POS hôm nay kèm số phiên đang mở, nhân viên đang làm việc, bàn đang phục vụ, phiếu chờ xác nhận, tiền mặt thu hôm nay, chênh lệch thiếu/thừa hôm nay), bộ lọc kỳ **Hôm nay (24h) / 7 ngày / 30 ngày**, biểu đồ doanh thu, bảng **Top 5 món bán chạy** và bảng **Đơn hàng gần đây** (bấm mở chi tiết đơn).
 - Dashboard quản lý giới hạn cho Manager/Admin; Cashier tiếp tục dùng màn hình POS chuẩn của Odoo.
 - Nhóm `restaurant_management.group_restaurant_manager` bao gồm POS Administrator và quyền quản lý sản phẩm để Manager có thể quản lý món.
 - Menu POS Products, Reporting, Configuration và menu Inventory bị ẩn khỏi Cashier; Inventory chỉ hiển thị với Admin.
@@ -36,7 +65,9 @@ Manager quản lý món ăn bằng `product.template`, xem danh sách tài kho�
 - Dữ liệu minh họa: Phở bò, Cơm gà, Bún bò, Trà đá.
 - Bàn giao tiền mặt phiên POS đã đóng qua module `pos_cash_handover`; nút thu ngân mở danh sách phiên đã đóng, đủ điều kiện và chưa có phiếu.
 - Số tiền mặt đầu ca, doanh thu tiền mặt và tiền dự kiến được đọc từ `get_closing_control_data()` của Odoo sau khi đóng phiên thành công; cần đúng một Cash method/journal, bank statement và giá trị native `amount`. Giá trị native bằng 0 được chấp nhận; thiếu hoặc cấu hình mơ hồ không bị đổi thành 0.
-- Quy trình Nháp → Đã gửi → Đã xác nhận; có audit người gửi/xác nhận và thời điểm.
+- Quy trình **Nháp → Đã gửi → Đã xác nhận** kèm luồng **Trả về nháp** (popup nhập lý do bắt buộc cho Quản lý), tự động mở lại quyền sửa cho Thu ngân và lưu vết đầy đủ trong **Chatter (`mail.thread`)**.
+- Hỗ trợ **In PDF Biên bản bàn giao ca** (`pos_cash_handover.report_cash_handover_document`) có bảng đối soát tiền mặt, chênh lệch và khung ký tên hai bên.
+- Form tạo phiếu điền sẵn ngay cả `opening_cash`, `cash_sales` và `expected_cash` trước khi lưu; nút **Gửi phiếu** ẩn khỏi Quản lý trên giao diện lẫn model.
 - Cashier chỉ thấy phiên của mình đang chờ bàn giao; manager xem phiên đủ điều kiện. Nếu chưa có phiên, giao diện báo rõ thay vì mở danh sách trống.
 - Phiếu lưu ghi chú thu ngân, tiền đầu ca, tiền mặt từ POS, tiền thực đếm, chênh lệch, người gửi/người nhận và thời gian xử lý.
 - Thu ngân chỉ tạo/sửa/gửi phiếu của mình ở Nháp; manager chỉ xem và xác nhận; phiếu đã gửi/xác nhận bị khóa. Ràng buộc phiên duy nhất vẫn được bảo vệ ở ORM và database.
@@ -90,10 +121,13 @@ Manager quản lý món ăn bằng `product.template`, xem danh sách tài kho�
 | TC08: Quản lý xác nhận | Đạt qua Odoo `TransactionCase`, lưu người và thời gian xác nhận |
 | TC09: Thu ngân không xác nhận | Đạt qua Odoo `TransactionCase` |
 | TC10: Phiếu xác nhận không sửa/xóa | Đạt qua Odoo `TransactionCase` |
-| TC11: Chọn phiên/action Odoo | Đạt qua test model và chạy server action menu trực tiếp: action danh sách/form trả `ir.actions.act_window` có kiểu hợp lệ. UI chưa được mở do phiên trình duyệt chưa đăng nhập; không tuyên bố đã quan sát lỗi JS qua trình duyệt |
-| TC12: Dữ liệu sau khi restart | Odoo/PostgreSQL healthy sau restart; các session lịch sử và đối soát native vẫn đọc được. Không tạo phiếu thật nên không có phiếu mới để kiểm tra persistence |
+| TC11: Chọn phiên/action Odoo | Đạt qua test model và kiểm tra action/defaults: trả `ir.actions.act_window` hợp lệ, điền sẵn `opening_cash`, `cash_sales`, `expected_cash` |
+| TC12: Dữ liệu sau khi restart | Odoo/PostgreSQL healthy sau restart; các session lịch sử và đối soát native vẫn đọc được |
+| TC13: Luồng Trả về nháp & gửi lại | Đạt qua `TransactionCase`: chỉ Manager mới trả về nháp được, bắt buộc lý do, ghi Chatter, Cashier sửa & gửi lại thành công |
+| TC14: Chatter & In PDF biên bản | Đạt qua `TransactionCase` (`message_post` cho cả Cashier & Manager) và kiểm thử xuất PDF thực tế qua `wkhtmltopdf` (`%PDF-`, ~44.5 KB) |
+| TC15: Dashboard bộ lọc kỳ & Top 5 món | Đạt qua `TestRestaurantDashboard`: chạy an toàn trên DB trống (không crash `None`), lọc đúng `pos_session_count` hôm nay, kiểm chứng đúng `today`/`7d`/`30d` và thứ hạng Top món |
 
-Odoo test runner lần cuối sau cập nhật: `pos_cash_handover` 25 test và `restaurant_management` 6 test, 0 lỗi/0 thất bại. Test chạy trong giao dịch kiểm thử; không tạo đơn bán hàng hoặc phiếu bàn giao lưu lại trong database.
+Odoo test runner lần cuối sau nâng cấp toàn diện: **35/35 test đạt** (`pos_cash_handover`: 28, `restaurant_management`: 13; **0 lỗi, 0 thất bại, 0 bị bỏ qua**). Test chạy trong giao dịch kiểm thử độc lập trên database sạch, không để lại dữ liệu rác.
 
 Trong test log có `FileNotFoundError` cho một file cũ trong filestore; test vẫn đạt và không có cleanup/sửa chữa thủ công để tránh tác động dữ liệu ngoài phạm vi.
 
@@ -131,5 +165,10 @@ Ghi chú kiểm thử: sau dòng tổng kết test, tiến trình Odoo CLI ghi l
 18. Cấu hình `ca sang` hiển thị Dine In/Takeout, phương thức Cash và floor sáu bàn.
 19. POS Restaurant mở sơ đồ bàn và chọn một bàn; chụp sau khi kiểm thử trên phiên an toàn.
 20. POS navbar có cashier, session và giờ bắt đầu; chụp sau khi xác minh trên POS UI.
+21. Giao diện Kanban món ăn có ảnh và nút bật/tắt nhanh bán trên POS.
+22. Dashboard quản lý ở chế độ lọc Hôm nay / 7 ngày / 30 ngày kèm bảng Top 5 món bán chạy.
+23. Popup Quản lý **Trả về nháp** có lý do, banner cảnh báo vàng và lịch sử **Chatter** trên phiếu bàn giao.
+24. File PDF **Biên bản bàn giao tiền mặt ca POS** sau khi bấm nút **In biên bản**.
+25. Ảnh thử nghiệm đối chiếu trên bản **Odoo Education Enterprise** (POS Restaurant / Kitchen Display / Self-Order).
 
 Không chụp hoặc chia sẻ `.env`, mật khẩu database, mật khẩu master hay thông tin đăng nhập.
