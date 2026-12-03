@@ -4,10 +4,11 @@
        t-inherit="point_of_sale.PaymentScreenDue"
        t-inherit-mode="extension">
         <xpath expr="//section" position="after">
-            <div class="restaurant-cash-quick mt-2 px-2">
+            <div t-if="this.pos.config.module_pos_restaurant and !this.isRefundOrder"
+                 class="restaurant-cash-quick mt-2 px-2">
                 <div class="d-flex flex-wrap justify-content-center gap-2">
                     <button class="btn btn-primary"
-                            t-on-click="() => this.setRestaurantCashAmount(this.orderTotalDue)">
+                            t-on-click="() => this.setRestaurantCashAmount(this.restaurantTotalDue)">
                         Đủ tiền
                     </button>
                     <button t-foreach="this.restaurantQuickCashAmounts"

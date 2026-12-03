@@ -20,8 +20,12 @@ patch(PaymentScreen.prototype, {
         return [50000, 100000, 200000, 500000];
     },
 
+    get restaurantTotalDue() {
+        return this.currentOrder?.totalDue || 0;
+    },
+
     get restaurantChangeAmount() {
-        return Math.max(0, this.currentOrder?.change || 0);
+        return Math.abs(this.currentOrder?.change || 0);
     },
 
     async setRestaurantCashAmount(amount) {
@@ -40,7 +44,7 @@ patch(PaymentScreen.prototype, {
             (line) => line.payment_method_id?.type === "cash"
         );
         if (cashLine) {
-            this.selectPaymentLine(cashLine);
+            this.selectPaymentLine(cashLine.uuid);
             this.updateSelectedPaymentline(amount);
         } else {
             await this.addNewPaymentLine(cashMethod);
@@ -65,7 +69,7 @@ patch(PaymentScreen.prototype, {
                 return;
             }
             await this.addNewPaymentLine(cashMethod);
-            this.updateSelectedPaymentline(this.orderTotalDue);
+            this.updateSelectedPaymentline(this.restaurantTotalDue);
         }
         return super.onClickValidate(...args);
     },
