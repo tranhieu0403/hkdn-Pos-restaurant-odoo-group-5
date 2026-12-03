@@ -258,7 +258,7 @@ class PosSession(models.Model):
             [("pos_session_id", "=", self.id)]
         ):
             raise UserError("Phiên POS này đã có phiếu bàn giao.")
-        is_valid, expected_cash = self._get_cash_handover_expected()
+        is_valid, cash_details = self._get_cash_handover_reconciliation()
         if not is_valid:
             raise ValidationError(
                 "Phiên POS không có dữ liệu đối soát tiền mặt hợp lệ. "
@@ -279,15 +279,19 @@ class PosSession(models.Model):
             "target": "current",
             "context": {
                 "default_pos_session_id": self.id,
-                "default_expected_cash": expected_cash,
+                "default_opening_cash": cash_details.get("opening", 0.0),
+                "default_cash_sales": cash_details.get("payment_amount", 0.0),
+                "default_expected_cash": cash_details["amount"],
             },
         }
 
 
 class PosCashHandover(models.Model):
     _name = "pos.cash.handover"
+    _inherit = ["mail.thread", "mail.activity.mixin"]
     _description = "POS Cash Handover"
     _order = "handover_date desc, id desc"
+    _mail_post_access = "read"
 
     name = fields.Char(
         string="Mã phiếu",
@@ -336,6 +340,7 @@ class PosCashHandover(models.Model):
         readonly=True,
         currency_field="currency_id",
         copy=False,
+        tracking=True,
     )
     opening_cash = fields.Monetary(
         string="Tiền mặt đầu ca",
@@ -353,13 +358,15 @@ class PosCashHandover(models.Model):
         string="Tiền thực đếm",
         required=True,
         currency_field="currency_id",
+        tracking=True,
     )
-    note = fields.Text(string="Ghi chú")
+    note = fields.Text(string="Ghi chú", tracking=True)
     difference = fields.Monetary(
         string="Chênh lệch",
         compute="_compute_difference",
         store=True,
         currency_field="currency_id",
+        tracking=True,
     )
     state = fields.Selection(
         [
@@ -372,6 +379,7 @@ class PosCashHandover(models.Model):
         default="draft",
         copy=False,
         index=True,
+        tracking=True,
     )
     handover_date = fields.Date(
         string="Ngày bàn giao",
@@ -399,6 +407,23 @@ class PosCashHandover(models.Model):
         string="Thời gian xác nhận",
         readonly=True,
         copy=False,
+    )
+    rejected_by = fields.Many2one(
+        "res.users",
+        string="Người trả về",
+        readonly=True,
+        copy=False,
+    )
+    rejected_at = fields.Datetime(
+        string="Thời gian trả về",
+        readonly=True,
+        copy=False,
+    )
+    reject_reason = fields.Text(
+        string="Lý do trả về",
+        readonly=True,
+        copy=False,
+        tracking=True,
     )
 
     _pos_session_unique = models.Constraint(
@@ -459,6 +484,9 @@ class PosCashHandover(models.Model):
                     "submitted_at",
                     "confirmed_by",
                     "confirmed_at",
+                    "rejected_by",
+                    "rejected_at",
+                    "reject_reason",
                 )
             ):
                 raise ValidationError("Thông tin gửi và xác nhận được hệ thống tự ghi.")
@@ -515,6 +543,9 @@ class PosCashHandover(models.Model):
             "submitted_at",
             "confirmed_by",
             "confirmed_at",
+            "rejected_by",
+            "rejected_at",
+            "reject_reason",
         }
         if protected_fields.intersection(vals):
             raise UserError("Trường hệ thống chỉ được cập nhật qua thao tác quy trình.")
@@ -549,11 +580,13 @@ class PosCashHandover(models.Model):
     @api.onchange("pos_session_id")
     def _onchange_pos_session_id(self):
         if self.pos_session_id:
-            is_valid, expected_cash = (
-                self.pos_session_id._get_cash_handover_expected()
+            is_valid, cash_details = (
+                self.pos_session_id._get_cash_handover_reconciliation()
             )
             if is_valid:
-                self.expected_cash = expected_cash
+                self.opening_cash = cash_details.get("opening", 0.0)
+                self.cash_sales = cash_details.get("payment_amount", 0.0)
+                self.expected_cash = cash_details["amount"]
 
     def action_submit(self):
         self.check_access("write")
@@ -573,8 +606,76 @@ class PosCashHandover(models.Model):
                 "state": "submitted",
                 "submitted_by": self.env.user.id,
                 "submitted_at": fields.Datetime.now(),
+                "rejected_by": False,
+                "rejected_at": False,
+                "reject_reason": False,
             }
         )
+
+    def action_open_reject_wizard(self):
+        self.ensure_one()
+        user = self.env.user
+        is_admin = self.env.su or user.has_group("base.group_system")
+        if not is_admin and not user.has_group(
+            "point_of_sale.group_pos_manager"
+        ):
+            raise AccessError("Chỉ Quản lý POS mới được trả phiếu về nháp.")
+        if self.state != "submitted":
+            raise UserError(
+                "Chỉ có thể trả về nháp đối với phiếu đang ở trạng thái Đã gửi."
+            )
+        return {
+            "type": "ir.actions.act_window",
+            "name": "Trả phiếu bàn giao về nháp",
+            "res_model": "pos.cash.handover.reject.wizard",
+            "view_mode": "form",
+            "views": [
+                (
+                    self.env.ref(
+                        "pos_cash_handover.view_pos_cash_handover_reject_wizard_form"
+                    ).id,
+                    "form",
+                )
+            ],
+            "target": "new",
+            "context": {"default_handover_id": self.id},
+        }
+
+    def action_reject(self, reason=None):
+        self.check_access("write")
+        user = self.env.user
+        is_admin = self.env.su or user.has_group("base.group_system")
+        if not is_admin and not user.has_group(
+            "point_of_sale.group_pos_manager"
+        ):
+            raise AccessError("Chỉ Quản lý POS mới được trả phiếu về nháp.")
+        if any(handover.state != "submitted" for handover in self):
+            raise UserError(
+                "Chỉ có thể trả về nháp đối với phiếu đang ở trạng thái Đã gửi."
+            )
+        clean_reason = (reason or "").strip()
+        if not clean_reason:
+            raise ValidationError("Vui lòng nhập lý do trả phiếu về nháp.")
+        result = super(PosCashHandover, self).write(
+            {
+                "state": "draft",
+                "rejected_by": self.env.user.id,
+                "rejected_at": fields.Datetime.now(),
+                "reject_reason": clean_reason,
+            }
+        )
+        for handover in self:
+            handover.message_post(
+                body=f"Quản lý đã trả phiếu về Nháp. Lý do: {clean_reason}",
+                subtype_xmlid="mail.mt_note",
+            )
+        return result
+
+    def action_print_handover(self):
+        self.ensure_one()
+        return self.env.ref(
+            "pos_cash_handover.action_report_pos_cash_handover"
+        ).report_action(self)
 
     def action_confirm(self):
         self.check_access("write")

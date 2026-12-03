@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_pos_cash_handover" model="ir.actions.report">
+        <field name="name">Biên bản bàn giao ca</field>
+        <field name="model">pos.cash.handover</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">pos_cash_handover.report_cash_handover_document</field>
+        <field name="print_report_name">'Bien_ban_ban_giao_' + (object.name or '').replace('/', '_')</field>
+        <field name="binding_model_id" ref="model_pos_cash_handover"/>
+        <field name="binding_type">report</field>
+    </record>
+
+    <template id="report_cash_handover_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="o">
+                <t t-call="web.external_layout">
+                    <div class="page">
+                        <div class="text-center mb-4">
+                            <h2 style="margin-bottom: 4px; font-weight: 700;">
+                                BIÊN BẢN BÀN GIAO TIỀN MẶT CA POS
+                            </h2>
+                            <div class="text-muted">
+                                Số phiếu: <strong t-out="o.name"/> ·
+                                Ngày bàn giao: <span t-field="o.handover_date"/>
+                            </div>
+                        </div>
+
+                        <table class="table table-sm table-borderless mb-4">
+                            <tbody>
+                                <tr>
+                                    <td style="width: 22%;"><strong>Phiên POS:</strong></td>
+                                    <td style="width: 28%;"><span t-field="o.pos_session_id"/></td>
+                                    <td style="width: 22%;"><strong>Thu ngân:</strong></td>
+                                    <td style="width: 28%;"><span t-field="o.cashier_id"/></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Quầy bán hàng:</strong></td>
+                                    <td><span t-out="o.pos_session_id.config_id.name"/></td>
+                                    <td><strong>Giờ đóng phiên:</strong></td>
+                                    <td><span t-field="o.session_closed_at"/></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Trạng thái:</strong></td>
+                                    <td><span t-field="o.state"/></td>
+                                    <td><strong>Đơn vị tiền tệ:</strong></td>
+                                    <td><span t-out="o.currency_id.name"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <h5 class="mb-2" style="font-weight: 600;">Chi tiết đối soát tiền mặt</h5>
+                        <table class="table table-sm table-bordered mb-4">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Khoản mục</th>
+                                    <th class="text-end" style="width: 35%;">Số tiền</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Tiền mặt đầu ca</td>
+                                    <td class="text-end">
+                                        <span t-field="o.opening_cash"
+                                              t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>Doanh thu tiền mặt từ POS</td>
+                                    <td class="text-end">
+                                        <span t-field="o.cash_sales"
+                                              t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Tiền mặt dự kiến (theo đối soát POS)</strong></td>
+                                    <td class="text-end">
+                                        <strong>
+                                            <span t-field="o.expected_cash"
+                                                  t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                        </strong>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Tiền mặt thực đếm bàn giao</strong></td>
+                                    <td class="text-end">
+                                        <strong>
+                                            <span t-field="o.counted_cash"
+                                                  t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                        </strong>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        <strong>Chênh lệch (Thực đếm − Dự kiến)</strong>
+                                        <span t-if="o.difference &lt; 0" class="text-danger"> (Thiếu)</span>
+                                        <span t-elif="o.difference &gt; 0" class="text-primary"> (Thừa)</span>
+                                        <span t-else="" class="text-success"> (Khớp)</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <strong>
+                                            <span t-field="o.difference"
+                                                  t-options='{"widget": "monetary", "display_currency": o.currency_id}'/>
+                                        </strong>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <div t-if="o.note" class="mb-3">
+                            <strong>Ghi chú bàn giao:</strong>
+                            <p class="mt-1 mb-0" t-field="o.note"/>
+                        </div>
+
+                        <div t-if="o.reject_reason" class="mb-3 text-danger">
+                            <strong>Lý do trả về gần nhất:</strong>
+                            <p class="mt-1 mb-0" t-field="o.reject_reason"/>
+                        </div>
+
+                        <table class="table table-sm table-borderless mt-4 mb-4">
+                            <tbody>
+                                <tr>
+                                    <td style="width: 50%;">
+                                        <strong>Người gửi phiếu:</strong>
+                                        <span t-if="o.submitted_by" t-field="o.submitted_by"/>
+                                        <span t-else="">—</span>
+                                        <br/>
+                                        <strong>Thời gian gửi:</strong>
+                                        <span t-if="o.submitted_at" t-field="o.submitted_at"/>
+                                        <span t-else="">—</span>
+                                    </td>
+                                    <td style="width: 50%;">
+                                        <strong>Người nhận bàn giao:</strong>
+                                        <span t-if="o.confirmed_by" t-field="o.confirmed_by"/>
+                                        <span t-else="">—</span>
+                                        <br/>
+                                        <strong>Thời gian xác nhận:</strong>
+                                        <span t-if="o.confirmed_at" t-field="o.confirmed_at"/>
+                                        <span t-else="">—</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <div class="row mt-5 pt-3 text-center">
+                            <div class="col-6">
+                                <strong>Người bàn giao (Thu ngân)</strong>
+                                <div class="text-muted small">(Ký và ghi rõ họ tên)</div>
+                                <div style="height: 64px;"/>
+                                <div t-field="o.cashier_id"/>
+                            </div>
+                            <div class="col-6">
+                                <strong>Người nhận bàn giao (Quản lý)</strong>
+                                <div class="text-muted small">(Ký và ghi rõ họ tên)</div>
+                                <div style="height: 64px;"/>
+                                <div t-if="o.confirmed_by" t-field="o.confirmed_by"/>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>

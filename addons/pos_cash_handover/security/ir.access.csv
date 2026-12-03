@@ -2,3 +2,5 @@ id,name,model_id,group_id/id,operation,domain
 access_pos_cash_handover_cashier,pos.cash.handover cashier,pos.cash.handover,point_of_sale.group_pos_user,crud,"[('company_id', 'in', company_ids), ('cashier_id', '=', user.id)]"
 access_pos_cash_handover_manager,pos.cash.handover manager,pos.cash.handover,point_of_sale.group_pos_manager,crud,"[('company_id', 'in', company_ids)]"
 access_pos_cash_handover_admin,pos.cash.handover admin,pos.cash.handover,base.group_system,crud,"[('company_id', 'in', company_ids)]"
+access_pos_cash_handover_reject_wizard_manager,pos.cash.handover.reject.wizard manager,pos.cash.handover.reject.wizard,point_of_sale.group_pos_manager,crud,
+access_pos_cash_handover_reject_wizard_admin,pos.cash.handover.reject.wizard admin,pos.cash.handover.reject.wizard,base.group_system,crud,

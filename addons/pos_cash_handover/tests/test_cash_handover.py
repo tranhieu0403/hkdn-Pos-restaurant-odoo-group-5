@@ -18,7 +18,61 @@ class TestPosCashHandover(TransactionCase):
             limit=1,
         )
         if not cls.config:
-            raise SkipTest("Test requires a POS configuration with cash.")
+            cash_journal = cls.env["account.journal"].search(
+                [
+                    ("company_id", "=", cls.env.company.id),
+                    ("type", "=", "cash"),
+                ],
+                limit=1,
+            )
+            if not cash_journal:
+                raise SkipTest("Test requires a cash journal in the company.")
+            cash_method = cls.env["pos.payment.method"].search(
+                [
+                    ("company_id", "=", cls.env.company.id),
+                    ("journal_id", "=", cash_journal.id),
+                ],
+                limit=1,
+            ) or cls.env["pos.payment.method"].create(
+                {
+                    "name": "Cash Test Method",
+                    "type": "cash",
+                    "journal_id": cash_journal.id,
+                    "company_id": cls.env.company.id,
+                }
+            )
+            payment_method_ids = [cash_method.id]
+            bank_journal = cls.env["account.journal"].search(
+                [
+                    ("company_id", "=", cls.env.company.id),
+                    ("type", "=", "bank"),
+                ],
+                limit=1,
+            )
+            if bank_journal:
+                bank_method = cls.env["pos.payment.method"].search(
+                    [
+                        ("company_id", "=", cls.env.company.id),
+                        ("journal_id", "=", bank_journal.id),
+                    ],
+                    limit=1,
+                ) or cls.env["pos.payment.method"].create(
+                    {
+                        "name": "Bank Test Method",
+                        "type": "bank",
+                        "journal_id": bank_journal.id,
+                        "company_id": cls.env.company.id,
+                    }
+                )
+                payment_method_ids.append(bank_method.id)
+            cls.config = cls.env["pos.config"].create(
+                {
+                    "name": "Handover Test POS",
+                    "company_id": cls.env.company.id,
+                    "payment_method_ids": [(6, 0, payment_method_ids)],
+                    "cash_control": True,
+                }
+            )
 
         cls.cashier = cls.env["res.users"].with_context(
             no_reset_password=True
@@ -573,3 +627,121 @@ class TestPosCashHandover(TransactionCase):
         )
         self.assertEqual(action["type"], "ir.actions.client")
         self.assertEqual(action["tag"], "display_notification")
+
+    def test_create_action_and_onchange_populate_opening_and_cash_sales(self):
+        cash_method = self.session.payment_method_ids.filtered(
+            lambda method: method.type == "cash"
+        )
+        native_details = {
+            "id": cash_method.id,
+            "amount": 250000,
+            "opening": 100000,
+            "payment_amount": 150000,
+        }
+        with patch.object(
+            type(self.session),
+            "_get_cash_handover_reconciliation",
+            return_value=(True, native_details),
+        ):
+            form_action = self.session.with_user(
+                self.cashier
+            ).action_create_cash_handover()
+            self.assertEqual(
+                form_action["context"]["default_opening_cash"], 100000
+            )
+            self.assertEqual(
+                form_action["context"]["default_cash_sales"], 150000
+            )
+            self.assertEqual(
+                form_action["context"]["default_expected_cash"], 250000
+            )
+
+            draft = self.env["pos.cash.handover"].new(
+                {"pos_session_id": self.session.id}
+            )
+            draft._onchange_pos_session_id()
+            self.assertEqual(draft.opening_cash, 100000)
+            self.assertEqual(draft.cash_sales, 150000)
+            self.assertEqual(draft.expected_cash, 250000)
+
+    def test_manager_reject_returns_to_draft_and_cashier_can_resubmit(self):
+        handover = self._create_handover()
+        with self.assertRaises(UserError):
+            handover.with_user(self.manager).action_reject("Chưa gửi")
+
+        handover.with_user(self.cashier).action_submit()
+
+        with self.assertRaises(AccessError):
+            handover.with_user(self.cashier).action_reject("Tự trả về")
+        with self.assertRaises(ValidationError):
+            handover.with_user(self.manager).action_reject("   ")
+
+        wizard_action = handover.with_user(
+            self.manager
+        ).action_open_reject_wizard()
+        self.assertEqual(wizard_action["type"], "ir.actions.act_window")
+        self.assertEqual(
+            wizard_action["res_model"], "pos.cash.handover.reject.wizard"
+        )
+        self.assertEqual(wizard_action["target"], "new")
+
+        wizard = (
+            self.env["pos.cash.handover.reject.wizard"]
+            .with_user(self.manager)
+            .create(
+                {
+                    "handover_id": handover.id,
+                    "reason": "Kiểm tra lại tờ 50.000đ",
+                }
+            )
+        )
+        wizard.action_confirm_reject()
+
+        self.assertEqual(handover.state, "draft")
+        self.assertEqual(handover.rejected_by, self.manager)
+        self.assertTrue(handover.rejected_at)
+        self.assertEqual(handover.reject_reason, "Kiểm tra lại tờ 50.000đ")
+        self.assertTrue(
+            any(
+                "Kiểm tra lại tờ 50.000đ" in (msg.body or "")
+                for msg in handover.message_ids
+            )
+        )
+
+        handover.with_user(self.cashier).write({"counted_cash": 100000})
+        handover.with_user(self.cashier).action_submit()
+        self.assertEqual(handover.state, "submitted")
+        self.assertFalse(handover.reject_reason)
+        self.assertFalse(handover.rejected_by)
+
+        handover.with_user(self.manager).action_confirm()
+        with self.assertRaises(UserError):
+            handover.with_user(self.manager).action_reject("Không thể trả")
+
+    def test_chatter_message_post_and_report_rendering(self):
+        handover = self._create_handover()
+        handover.with_user(self.cashier).message_post(
+            body="Thu ngân ghi chú đối soát"
+        )
+        handover.with_user(self.manager).message_post(
+            body="Quản lý đã xem phiếu"
+        )
+        bodies = " ".join(msg.body or "" for msg in handover.message_ids)
+        self.assertIn("Thu ngân ghi chú đối soát", bodies)
+        self.assertIn("Quản lý đã xem phiếu", bodies)
+
+        report_action = handover.with_user(
+            self.cashier
+        ).action_print_handover()
+        self.assertEqual(report_action["type"], "ir.actions.report")
+        self.assertEqual(
+            report_action["report_name"],
+            "pos_cash_handover.report_cash_handover_document",
+        )
+
+        html, _fmt = self.env["ir.actions.report"]._render_qweb_html(
+            "pos_cash_handover.report_cash_handover_document", [handover.id]
+        )
+        rendered = html.decode("utf-8")
+        self.assertIn("BIÊN BẢN BÀN GIAO TIỀN MẶT CA POS", rendered)
+        self.assertIn(handover.name, rendered)

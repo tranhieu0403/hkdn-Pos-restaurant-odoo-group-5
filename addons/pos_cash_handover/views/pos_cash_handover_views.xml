@@ -1,45 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <record id="view_pos_cash_handover_cashier_center" model="ir.ui.view">
-        <field name="name">pos.session.cash.handover.cashier.center</field>
-        <field name="model">pos.session</field>
-        <field name="arch" type="xml">
-            <list string="Phiên làm việc và bàn giao ca"
-                  create="0"
-                  edit="0"
-                  delete="0"
-                  default_order="start_at desc, id desc">
-                <field name="name"/>
-                <field name="user_id" string="Thu ngân"/>
-                <field name="config_id" string="Ca làm việc"/>
-                <field name="start_at" string="Giờ bắt đầu"/>
-                <field name="stop_at" string="Giờ kết thúc"/>
-                <field name="state" widget="badge"
-                       decoration-info="state in ('opening_control', 'opened')"
-                       decoration-warning="state == 'closing_control'"
-                       decoration-success="state == 'closed'"/>
-                <field name="cash_handover_available_expected_cash"
-                       string="Tiền dự kiến"/>
-                <field name="cash_handover_id" column_invisible="1"/>
-                <field name="cash_handover_state" widget="badge"
-                       string="Phiếu bàn giao"
-                       decoration-warning="cash_handover_state == 'draft'"
-                       decoration-info="cash_handover_state == 'submitted'"
-                       decoration-success="cash_handover_state == 'confirmed'"/>
-                <button name="action_open_cash_handover"
-                        type="object"
-                        string="Tiếp tục phiếu"
-                        class="btn-outline-primary"
-                        invisible="not cash_handover_id"/>
-                <button name="action_open_cash_handover"
-                        type="object"
-                        string="Tạo phiếu"
-                        class="btn-primary"
-                        invisible="state != 'closed' or cash_handover_id"/>
-            </list>
-        </field>
-    </record>
-
     <record id="view_pos_cash_handover_session_list" model="ir.ui.view">
         <field name="name">pos.session.cash.handover.eligible.list</field>
         <field name="model">pos.session</field>
@@ -127,17 +87,45 @@
                             string="Gửi phiếu"
                             class="btn-primary"
                             invisible="state != 'draft'"
-                            groups="point_of_sale.group_pos_user"/>
+                            groups="point_of_sale.group_pos_user,!point_of_sale.group_pos_manager"/>
+                    <button name="action_submit"
+                            type="object"
+                            string="Gửi phiếu"
+                            class="btn-primary"
+                            invisible="state != 'draft'"
+                            groups="base.group_system"/>
                     <button name="action_confirm"
                             type="object"
                             string="Xác nhận"
                             class="btn-primary"
                             invisible="state != 'submitted'"
                             groups="point_of_sale.group_pos_manager"/>
+                    <button name="action_open_reject_wizard"
+                            type="object"
+                            string="Trả về nháp"
+                            class="btn-outline-danger"
+                            invisible="state != 'submitted'"
+                            groups="point_of_sale.group_pos_manager"/>
+                    <button name="action_print_handover"
+                            type="object"
+                            string="In biên bản"
+                            class="btn-outline-secondary"
+                            invisible="not id"/>
                     <field name="state" widget="statusbar"
                            statusbar_visible="draft,submitted,confirmed"/>
                 </header>
                 <sheet>
+                    <div class="alert alert-warning" role="alert"
+                         invisible="state != 'draft' or not reject_reason">
+                        <strong>Phiếu bị Quản lý trả về nháp.</strong>
+                        <div>
+                            Lý do: <field name="reject_reason" readonly="1" nolabel="1"/>
+                        </div>
+                        <div class="small text-muted mt-1">
+                            Người trả về: <field name="rejected_by" readonly="1" nolabel="1"/> ·
+                            <field name="rejected_at" readonly="1" nolabel="1"/>
+                        </div>
+                    </div>
                     <div class="alert alert-info" role="alert"
                          invisible="state != 'submitted'">
                         Phiếu đã gửi và đang chờ Quản lý POS xác nhận.
@@ -187,6 +175,7 @@
                         </group>
                     </group>
                 </sheet>
+                <chatter/>
             </form>
         </field>
     </record>
@@ -201,6 +190,8 @@
                 <field name="cashier_id"/>
                 <filter name="draft" string="Nháp"
                         domain="[('state', '=', 'draft')]"/>
+                <filter name="rejected" string="Bị trả về"
+                        domain="[('state', '=', 'draft'), ('reject_reason', '!=', False)]"/>
                 <filter name="submitted" string="Đã gửi"
                         domain="[('state', '=', 'submitted')]"/>
                 <filter name="confirmed" string="Đã xác nhận"

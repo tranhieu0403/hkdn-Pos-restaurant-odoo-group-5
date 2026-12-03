@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_pos_cash_handover_reject_wizard_form" model="ir.ui.view">
+        <field name="name">pos.cash.handover.reject.wizard.form</field>
+        <field name="model">pos.cash.handover.reject.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Trả phiếu bàn giao về nháp">
+                <group>
+                    <field name="handover_id"/>
+                    <field name="reason"
+                           placeholder="Nhập lý do trả về để thu ngân kiểm tra và chỉnh sửa lại..."/>
+                </group>
+                <footer>
+                    <button name="action_confirm_reject"
+                            type="object"
+                            string="Xác nhận trả về nháp"
+                            class="btn-danger"/>
+                    <button string="Hủy" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>
