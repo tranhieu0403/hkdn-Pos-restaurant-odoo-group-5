@@ -243,6 +243,4 @@ Ghi chú kiểm thử: sau dòng tổng kết test, tiến trình Odoo CLI ghi l
 
     ![Z Report phiên Ca sáng/00002 đối chiếu khớp doanh thu tiền mặt 160.000 đ](images/24b-pos-z-report.png)
 
-25. Ảnh thử nghiệm đối chiếu trên bản **Odoo Education Enterprise** (POS Restaurant / Kitchen Display / Self-Order).
 
-Không chụp hoặc chia sẻ `.env`, mật khẩu database, mật khẩu master hay thông tin đăng nhập.
